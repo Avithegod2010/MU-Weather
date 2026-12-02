@@ -23,6 +23,7 @@ import {
   HOME_SECTION_DEFS,
   applyDashboardPreset,
   isAlwaysVisible,
+  matchDashboardPreset,
   moveInOrder,
   type DashboardPresetId,
   type DetailCardId,
@@ -238,16 +239,15 @@ export function DashboardEditor({
 
   const hiddenSet = useMemo(() => new Set(state.hidden), [state.hidden]);
 
-  const activePreset = useMemo(() => {
-    for (const preset of DASHBOARD_PRESETS) {
-      const expected = new Set<string>();
-      for (const def of preset.visible) expected.add(def);
-      const matches = [...hiddenSet].every((id) => !expected.has(id));
-      const complete = [...expected].every((id) => !hiddenSet.has(id));
-      if (matches && complete) return preset.id;
-    }
-    return 'custom' as const;
-  }, [hiddenSet]);
+  const activePreset = useMemo(
+    () =>
+      matchDashboardPreset({
+        sectionOrder: state.sectionOrder,
+        detailOrder: state.detailOrder,
+        hidden: state.hidden,
+      }),
+    [state.sectionOrder, state.detailOrder, state.hidden],
+  );
 
   const visibleSectionCount = useMemo(
     () =>
@@ -326,9 +326,10 @@ export function DashboardEditor({
     const index = state.sectionOrder.indexOf(id);
     const label = t(DASHBOARD_LABEL_KEYS[id]);
     const pinned = isAlwaysVisible(id);
+    // A card's own note wins; the pinned explanation is only the fallback, so
+    // the warnings row does not print the same sentence twice.
     const note = [
-      pinned ? t('dash_note_warnings') : null,
-      def.noteKey ? t(def.noteKey) : null,
+      def.noteKey ? t(def.noteKey) : pinned ? t('dash_note_warnings') : null,
       def.conditional && !pinned ? t('dash_conditional') : null,
     ]
       .filter((value): value is string => Boolean(value))

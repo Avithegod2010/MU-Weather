@@ -15,7 +15,7 @@ import type { ColorThemeKey } from '../config/colorThemes';
 import type { ModelKey } from '../api/providers';
 import { setLanguage } from '../utils/i18n';
 import type { LanguageKey } from '../utils/i18n';
-import { resolveSystemLanguage } from '../utils/i18n';
+import { LANGUAGES, resolveSystemLanguage } from '../utils/i18n';
 import {
   DEFAULT_DETAIL_ORDER,
   DEFAULT_SECTION_ORDER,
@@ -206,6 +206,12 @@ export function useSettings() {
             const merged: AppSettings = {
               ...DEFAULT_SETTINGS,
               ...saved,
+              // Storage is untrusted: a corrupt language would reach Intl date
+              // formatting and throw, so it is validated here rather than
+              // trusted.
+              language: LANGUAGES.some((option) => option.key === saved.language)
+                ? (saved.language as LanguageKey)
+                : DEFAULT_SETTINGS.language,
               outdoorPreferences: normalizeOutdoorPreferences(saved.outdoorPreferences),
               sunriseSound: normalizeAlarmSound(saved.sunriseSound),
               // v1.6.0: the dashboard gained order fields. Storage from older

@@ -26,7 +26,7 @@ describe('languageFromLocale', () => {
   });
 
   it('only ever returns a catalog the app actually has', () => {
-    const keys = new Set(LANGUAGES.map((option) => option.key));
+    const keys = new Set<string>(LANGUAGES.map((option) => option.key));
     for (const option of LANGUAGES) {
       expect(keys.has(languageFromLocale(`${option.key}-XX`) as string)).toBe(true);
     }
