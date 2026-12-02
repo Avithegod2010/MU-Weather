@@ -78,5 +78,9 @@ export { default as Layers } from 'lucide-react-native/icons/layers';
 export { default as Plus } from 'lucide-react-native/icons/plus';
 export { default as Minus } from 'lucide-react-native/icons/minus';
 export { default as LocateFixed } from 'lucide-react-native/icons/locate-fixed';
+// ── v1.6.0: dashboard editor ──
+export { default as GripVertical } from 'lucide-react-native/icons/grip-vertical';
+export { default as RotateCcw } from 'lucide-react-native/icons/rotate-ccw';
+export { default as SlidersHorizontal } from 'lucide-react-native/icons/sliders-horizontal';
 
 export type { LucideIcon } from 'lucide-react-native';

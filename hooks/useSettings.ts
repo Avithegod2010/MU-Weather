@@ -15,6 +15,18 @@ import type { ColorThemeKey } from '../config/colorThemes';
 import type { ModelKey } from '../api/providers';
 import { setLanguage } from '../utils/i18n';
 import type { LanguageKey } from '../utils/i18n';
+import { resolveSystemLanguage } from '../utils/i18n';
+import {
+  DEFAULT_DETAIL_ORDER,
+  DEFAULT_SECTION_ORDER,
+  matchDashboardPreset,
+  normalizeDetailOrder,
+  normalizeHidden,
+  normalizeSectionOrder,
+  type DashboardPresetSetting,
+  type DetailCardId,
+  type HomeSectionId,
+} from '../config/dashboard';
 import {
   DEFAULT_OUTDOOR_PREFERENCES,
   normalizeOutdoorPreferences,
@@ -89,6 +101,20 @@ export interface AppSettings {
   rainOngoingEnabled: boolean;
   /** Sky animation: sun, stars, clouds, fog, lightning, rain and snow. Off keeps the sky still. */
   skyMotion: boolean;
+  /**
+   * Order of the home-screen sections. Ids come from config/dashboard and are
+   * persisted, so they must stay stable across releases.
+   */
+  sectionOrder: HomeSectionId[];
+  /** Order of the half-width cards in the Details grid. */
+  detailOrder: DetailCardId[];
+  /** Which preset the dashboard currently matches, or 'custom' after edits. */
+  dashboardPreset: DashboardPresetSetting;
+  /**
+   * Use the device language whenever the app supports it. The explicit pick in
+   * `language` stays authoritative when this is off.
+   */
+  languageFollowsSystem: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -123,6 +149,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sunriseAlarmOffsetMin: 30,
   sunriseSound: 'default',
   rainOngoingEnabled: false,
+  sectionOrder: [...DEFAULT_SECTION_ORDER],
+  detailOrder: [...DEFAULT_DETAIL_ORDER],
+  /** Every card visible is what shipped before the presets existed. */
+  dashboardPreset: 'advanced',
+  languageFollowsSystem: false,
   /** Default comparison model shown first in the model-comparison screen — can be
    *  changed in Settings → "Model comparison". Does not affect the home forecast
    *  (that always uses the primary ECMWF model); only gates the comparison screen
@@ -130,9 +161,23 @@ export const DEFAULT_SETTINGS: AppSettings = {
   modelSource: 'ecmwf_ifs025',
 };
 
+/**
+ * The language actually rendered. When the user opted into following the
+ * device, the device wins as long as the app ships a matching catalog; an
+ * unsupported device locale falls back to the explicit pick instead of
+ * silently switching to English.
+ */
+export function effectiveLanguage(settings: AppSettings): LanguageKey {
+  if (settings.languageFollowsSystem) {
+    const device = resolveSystemLanguage();
+    if (device) return device;
+  }
+  return settings.language;
+}
+
 function applySideEffects(settings: AppSettings): void {
   setHapticsEnabled(settings.hapticsEnabled);
-  setLanguage(settings.language);
+  setLanguage(effectiveLanguage(settings));
   setUnits({
     temp: settings.tempUnit,
     wind: settings.windUnit,
@@ -158,12 +203,26 @@ export function useSettings() {
           const parsed: unknown = JSON.parse(raw);
           if (parsed && typeof parsed === 'object') {
             const saved = parsed as Partial<AppSettings>;
-            setSettings({
+            const merged: AppSettings = {
               ...DEFAULT_SETTINGS,
               ...saved,
               outdoorPreferences: normalizeOutdoorPreferences(saved.outdoorPreferences),
               sunriseSound: normalizeAlarmSound(saved.sunriseSound),
+              // v1.6.0: the dashboard gained order fields. Storage from older
+              // builds has neither, so both normalize to the shipped order and
+              // an upgraded install renders exactly like before.
+              sectionOrder: normalizeSectionOrder(saved.sectionOrder),
+              detailOrder: normalizeDetailOrder(saved.detailOrder),
+              hiddenTiles: normalizeHidden(saved.hiddenTiles),
+            };
+            // A stored preset label can go stale (a later release adds a card),
+            // so the label is re-derived from the layout instead of trusted.
+            merged.dashboardPreset = matchDashboardPreset({
+              sectionOrder: merged.sectionOrder,
+              detailOrder: merged.detailOrder,
+              hidden: merged.hiddenTiles ?? [],
             });
+            setSettings(merged);
           }
         }
       } catch {
