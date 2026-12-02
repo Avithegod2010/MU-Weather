@@ -134,6 +134,7 @@ import { DashboardEditor } from '../components/DashboardEditor';
 import {
   CHAPTER_TITLE_KEYS,
   HOME_SECTION_DEFS,
+  isSectionAvailable,
   type ChapterId,
   type HomeSectionId,
 } from '../config/dashboard';
@@ -157,6 +158,15 @@ import type { DayPoint, GeoLocation } from '../api/types';
 const SECTION_CHAPTER = Object.fromEntries(
   HOME_SECTION_DEFS.map((def) => [def.id, def.chapter]),
 ) as Record<HomeSectionId, ChapterId>;
+
+/**
+ * Sections whose feature flag is on in this build. A section behind a disabled
+ * flag renders nothing, so it must not reserve an order slot either - otherwise
+ * its chapter heading would be emitted above an empty gap.
+ */
+const SECTION_AVAILABLE = Object.fromEntries(
+  HOME_SECTION_DEFS.map((def) => [def.id, isSectionAvailable(def)]),
+) as Record<HomeSectionId, boolean>;
 
 function forecastLocalIso(epoch: number, utcOffsetSeconds: number): string {
   return new Date(epoch + utcOffsetSeconds * 1000).toISOString().slice(0, 16);
@@ -617,7 +627,9 @@ export function HomeScreen() {
   // dashboard editor and the home screen cannot drift apart. A chapter heading
   // is emitted wherever the chapter *changes*, which keeps the headings honest
   // even when someone puts a "week" card above a "now" card.
-  const orderedSections = (settings.sectionOrder ?? []).filter((id) => showSection(id));
+  const orderedSections = (settings.sectionOrder ?? []).filter(
+    (id) => SECTION_AVAILABLE[id] && showSection(id),
+  );
 
   /**
    * One switch instead of twenty inline blocks: the previous JSX order WAS the
