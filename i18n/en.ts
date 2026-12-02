@@ -328,8 +328,6 @@ export const en = {
   s_density_sub: 'Comfortable spacing or a compact home screen',
   s_density_comfortable: 'Comfortable',
   s_density_compact: 'Compact',
-  s_adjust: 'Adjust tiles',
-  s_adjust_sub: 'Show or hide sections and cards on the home screen',
   s_sec_notifications: 'Notifications',
   s_bgalerts: 'Background alerts',
   s_bgalerts_sub: 'Check alerts even when the app is closed',
@@ -353,8 +351,6 @@ export const en = {
   settings_about_sub: 'Version, privacy and data policy',
   s_general_note: 'More personalization arrives in future updates.',
   s_lang_note: 'Weather content is translated. More languages arrive in future updates.',
-  s_tiles_intro: "Turn off anything you don't need and it disappears from the home screen. Your choices are saved on this device.",
-  s_tiles_note: 'Current weather and severe alerts always stay on.',
 
   // About view
   about_title: 'About MU Weather',
@@ -382,8 +378,6 @@ export const en = {
   chip_drift: 'DRIFT',
 
   // Adjust tiles labels
-  tile_group_main: 'Main sections',
-  tile_group_detail: 'Detail cards',
   tile_wind: 'Wind',
   tile_aqi: 'Air Quality',
   tile_uv: 'UV Index',
