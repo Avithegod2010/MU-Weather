@@ -89,6 +89,15 @@ export function resolveSystemLanguage(): LanguageKey | null {
   } catch {
     locale = null;
   }
+  return languageFromLocale(locale);
+}
+
+/**
+ * Maps a BCP-47 tag to a shipped catalog, keeping only the primary subtag:
+ * `ru-RU` and `ru_BY` both resolve to `ru`. Anything the app does not ship is
+ * reported as null so callers keep the user's explicit choice.
+ */
+export function languageFromLocale(locale: string | null): LanguageKey | null {
   if (!locale) return null;
   const primary = locale.toLowerCase().split(/[-_]/)[0];
   return LANGUAGE_KEYS.has(primary) ? (primary as LanguageKey) : null;

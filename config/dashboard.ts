@@ -485,8 +485,77 @@ export function matchDashboardPreset(state: {
   return 'custom';
 }
 
-/** Groups the saved section order by chapter, keeping each chapter's order. */
-export function groupSectionsByChapter(
+// ── setup-flow interests ───────────────────────────────────────────────────
+
+/**
+ * Topics the first-launch setup offers. Each one is a group of cards, so
+ * "I care about air quality" turns on the AQI and pollen cards without asking
+ * the person to find them in a list of thirty.
+ */
+export interface DashboardInterest {
+  key: string;
+  labelKey: StringKey;
+  cards: readonly string[];
+}
+
+export const DASHBOARD_INTERESTS: readonly DashboardInterest[] = [
+  { key: 'alerts', labelKey: 'ob2_pref_alerts', cards: ['warnings'] },
+  { key: 'air', labelKey: 'ob2_pref_air', cards: ['aqi', 'pollen'] },
+  {
+    key: 'astro',
+    labelKey: 'ob2_pref_astro',
+    cards: ['sun', 'moon', 'sunTwilight', 'aurora'],
+  },
+  {
+    key: 'plan',
+    labelKey: 'ob2_pref_plan',
+    cards: ['bestWindow', 'activity', 'tripPlanner', 'calendar'],
+  },
+  { key: 'sea', labelKey: 'ob2_pref_sea', cards: ['marine'] },
+  {
+    key: 'history',
+    labelKey: 'ob2_pref_history',
+    cards: ['pastWeek', 'climate', 'records', 'yearReview'],
+  },
+];
+
+/** Every card id the interests can touch, for fast membership checks. */
+const INTEREST_CARD_IDS = new Set<string>(
+  DASHBOARD_INTERESTS.flatMap((interest) => [...interest.cards]),
+);
+
+/**
+ * The dashboard the setup flow produced: the chosen preset as the baseline,
+ * minus the cards belonging to interests that were switched off. Cards no
+ * interest owns are left exactly as the preset decided, and the always-visible
+ * warnings survive everything.
+ */
+export function composeDashboard(
+  presetId: DashboardPresetId,
+  selectedInterests: Iterable<string>,
+  current?: { sectionOrder?: unknown; detailOrder?: unknown },
+): DashboardState {
+  const base = applyDashboardPreset(presetId, current);
+  const selected = new Set(selectedInterests);
+  const hidden = new Set(base.hidden);
+
+  for (const interest of DASHBOARD_INTERESTS) {
+    if (selected.has(interest.key)) {
+      for (const id of interest.cards) {
+        if (!isAlwaysVisible(id)) hidden.delete(id);
+      }
+      continue;
+    }
+    for (const id of interest.cards) {
+      if (isAlwaysVisible(id)) continue;
+      if (INTEREST_CARD_IDS.has(id)) hidden.add(id);
+    }
+  }
+
+  return { ...base, hidden: [...hidden] };
+}
+
+/** Groups the saved section order by chapter, keeping each chapter's order. */export function groupSectionsByChapter(
   order: readonly HomeSectionId[],
 ): { chapter: ChapterId; sections: HomeSectionDef[] }[] {
   const defs = new Map(HOME_SECTION_DEFS.map((def) => [def.id, def]));

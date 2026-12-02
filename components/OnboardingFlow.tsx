@@ -20,9 +20,9 @@ import { useGeocoding } from '../hooks/useGeocoding';
 import type { AppSettings } from '../hooks/useSettings';
 import type { GeoLocation } from '../api/types';
 import {
+  composeDashboard,
+  DASHBOARD_INTERESTS,
   DASHBOARD_PRESETS,
-  DETAIL_CARD_IDS,
-  applyDashboardPreset,
   isAlwaysVisible,
   type DashboardPresetId,
   type HomeSectionId,
@@ -45,21 +45,8 @@ import {
 const STEPS = ['language', 'welcome', 'location', 'interests', 'dashboard', 'units', 'preview'] as const;
 type Step = (typeof STEPS)[number];
 
-/** Interests only ever ADD cards back, so a preset stays the baseline. */
-interface InterestDef {
-  key: string;
-  labelKey: StringKey;
-  icons: readonly string[];
-}
-
-const INTERESTS: readonly InterestDef[] = [
-  { key: 'alerts', labelKey: 'ob2_pref_alerts', icons: ['warnings'] },
-  { key: 'air', labelKey: 'ob2_pref_air', icons: ['aqi', 'pollen'] },
-  { key: 'astro', labelKey: 'ob2_pref_astro', icons: ['sun', 'moon', 'sunTwilight', 'aurora'] },
-  { key: 'plan', labelKey: 'ob2_pref_plan', icons: ['bestWindow', 'activity', 'tripPlanner', 'calendar'] },
-  { key: 'sea', labelKey: 'ob2_pref_sea', icons: ['marine'] },
-  { key: 'history', labelKey: 'ob2_pref_history', icons: ['pastWeek', 'climate', 'records', 'yearReview'] },
-];
+/** Interests come from the shared registry so the flow and the tests agree. */
+const INTERESTS = DASHBOARD_INTERESTS;
 
 const UNIT_PRESETS: { key: string; labelKey: StringKey; patch: Partial<AppSettings> }[] = [
   {
@@ -122,27 +109,14 @@ export function OnboardingFlow({
    * The dashboard the flow has built so far: the preset, minus the cards that
    * belong to interests the person did not pick. Warnings are never removed.
    */
-  const dashboard = useMemo(() => {
-    const base = applyDashboardPreset(preset, {
-      sectionOrder: settings.sectionOrder,
-      detailOrder: settings.detailOrder,
-    });
-    const keep = new Set<string>();
-    for (const item of INTERESTS) {
-      if (interests.has(item.key)) item.icons.forEach((id) => keep.add(id));
-    }
-    const hidden = new Set(base.hidden);
-    const known: string[] = [...(DETAIL_CARD_IDS as readonly string[])];
-    for (const item of INTERESTS) {
-      if (interests.has(item.key)) continue;
-      for (const id of item.icons) {
-        if (isAlwaysVisible(id)) continue;
-        if (known.includes(id)) hidden.add(id);
-      }
-    }
-    for (const id of keep) hidden.delete(id);
-    return { ...base, hidden: [...hidden] };
-  }, [preset, interests, settings.sectionOrder, settings.detailOrder]);
+  const dashboard = useMemo(
+    () =>
+      composeDashboard(preset, interests, {
+        sectionOrder: settings.sectionOrder,
+        detailOrder: settings.detailOrder,
+      }),
+    [preset, interests, settings.sectionOrder, settings.detailOrder],
+  );
 
   const applyLanguage = (key: LanguageKey) => {
     haptics.select();

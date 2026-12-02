@@ -42,7 +42,7 @@
 
 | ☀️ See what’s ahead | 🌧️ Track rain | 🎨 Make it yours |
 | --- | --- | --- |
-| Check the 16-day forecast, hourly conditions and the next chance of rain. | Play or scrub the radar timeline. See official warnings in supported regions. | Choose from five widgets and use Material You colours on Android 12 or newer. |
+| Check the 16-day forecast, hourly conditions and the next chance of rain. | Play or scrub the radar timeline. See official warnings in supported regions. | Choose your own cards and order, pick Material You colours on Android 12 or newer, and use any of 16 languages. |
 
 <a name="install"></a>
 

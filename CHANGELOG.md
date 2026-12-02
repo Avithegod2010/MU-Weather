@@ -1,8 +1,35 @@
 # Changelog
 
-All notable changes to MU Weather. The app is keyless and offline-friendly by design — every release keeps that promise.
+All notable changes to MU Weather. The app is keyless and offline-friendly by design - every release keeps that promise.
 
-## [1.5.0] — 2026-11-14
+## [1.6.0] - 2026-12-03
+
+Personalization and localization. This release is a direct answer to issue #8: a complete Russian catalog, a real first-launch setup, and a dashboard you can arrange yourself.
+
+### Added
+- **Customizable dashboard** - show, hide and reorder every home-screen card. Sections move freely across the whole screen; the Details grid is reorderable within itself. Drag the grip, or use the move-up/move-down buttons, which carry real accessibility labels and also work as screen-reader adjustable actions.
+- **Dashboard presets** - Minimal, Balanced and Everything starting points. The preset chip follows your layout, and any manual edit reports as Custom. Reset restores every card and the original order.
+- **Editing shortcut** - an "Edit dashboard" chip on the home screen and a Settings row, so personalization does not require hunting.
+- **First-launch setup, rebuilt** - seven steps: language (applied immediately), welcome, location, interests, dashboard preset, units and notifications, then a preview of the result. Skippable at any point, resumable later from Settings, and every choice is written as you make it.
+- **Searchable settings** - a search box over the whole settings tree, matching translated labels plus English aliases.
+- **Translation feedback** - a Settings row that opens a GitHub issue with your language and app version prefilled, so a native speaker can report a bad string without leaving the app.
+- **Follow system language** - optional; the device locale is read through `Intl`, so no extra native dependency or permission. The setup flow also preselects it on a fresh install.
+- **Localized home-screen widgets** - widgets now restore the app language in their own JS task before drawing, so the radar, sun, large, dashboard and multi-city tiles speak the same language as the app.
+- **`npm run audit:hardcoded`** - a new CI gate that fails when an English string escapes the catalogs.
+
+### Changed
+- **Location permission is no longer requested on launch.** It is asked only from an explicit "use my location" button, in setup or on the empty home screen. Manual city search is always available.
+- **Severe-weather warnings can no longer be hidden.** They stay visible regardless of card visibility, and the editor marks them "Always on".
+- The old "Adjust tiles" list is replaced by the full-screen dashboard editor.
+- Every remaining hardcoded English string in components, screens, hooks and widgets now goes through the catalog.
+- The catalogs grew from 963 to 1080 keys each, in all 16 languages.
+
+### Fixed
+- The Details grid had two cards (Sun, Year-ago) with no toggle at all; they are now ordinary, hideable cards.
+- The moon illumination line, the year-ago low line and the daylight-delta caption were assembled in JSX, leaving fragments untranslated; they are now single catalog entries.
+- The "updated at" footer used the device locale and ignored the 12/24-hour setting.
+
+## [1.5.0] - 2026-11-14
 
 ### Added
 - **Canadian official warnings** — Environment Canada alert cards for Canadian locations via the keyless WeatherCAN API, completing the warnings trio (MeteoAlarm for Europe, NWS for the US, ECCC for Canada), bilingual (English/French) with the app language.
