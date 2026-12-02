@@ -154,7 +154,7 @@ function DragRow({
           if (event.nativeEvent.actionName === 'decrement') onMove(index, index - 1);
         }}
         style={styles.grip}
-        hitSlop={6}
+        hitSlop={7}
       >
         <GripVertical size={18} color={theme.textTertiary} strokeWidth={2} />
       </View>
@@ -184,7 +184,7 @@ function DragRow({
             accessibilityRole="button"
             accessibilityLabel={t('dash_move_up').replace('{name}', label)}
             accessibilityState={{ disabled: index === 0 }}
-            hitSlop={4}
+            hitSlop={7}
             style={({ pressed }) => [
               styles.arrow,
               { backgroundColor: theme.chipBg, opacity: index === 0 ? 0.35 : pressed ? 0.6 : 1 },
@@ -198,7 +198,7 @@ function DragRow({
             accessibilityRole="button"
             accessibilityLabel={t('dash_move_down').replace('{name}', label)}
             accessibilityState={{ disabled: index === count - 1 }}
-            hitSlop={4}
+            hitSlop={7}
             style={({ pressed }) => [
               styles.arrow,
               {
@@ -626,7 +626,7 @@ const styles = StyleSheet.create({
   },
   rowHidden: { opacity: 0.55 },
   grip: {
-    width: 30,
+    width: 34,
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',

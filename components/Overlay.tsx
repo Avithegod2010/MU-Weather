@@ -8,6 +8,31 @@ import Animated, {
 } from 'react-native-reanimated';
 import type { AppTheme } from '../theme/palettes';
 import { t } from '../utils/i18n';
+import { contrastRatio, toRgb } from '../utils/contrast';
+
+/** The two opaque sheet surfaces, one per mode. */
+const PANEL_LIGHT = '#F3F5F9';
+const PANEL_DARK = '#141A26';
+
+/**
+ * Picks the sheet surface that actually contrasts with this theme's text.
+ *
+ * Trusting `isLight` alone is not enough: a fixed colour theme combined with
+ * the opposite system mode can report one mode while shipping the other
+ * palette's ink, which paints dark text on a dark sheet. Comparing the two
+ * candidate surfaces against the text colour always lands on the readable one,
+ * and for a well-formed theme it returns exactly what `isLight` said.
+ */
+export function overlayPanelColor(theme: AppTheme): string {
+  try {
+    const ink = toRgb(theme.textPrimary);
+    const onLight = contrastRatio(ink, toRgb(PANEL_LIGHT));
+    const onDark = contrastRatio(ink, toRgb(PANEL_DARK));
+    return onDark >= onLight ? PANEL_DARK : PANEL_LIGHT;
+  } catch {
+    return theme.isLight ? PANEL_LIGHT : PANEL_DARK;
+  }
+}
 
 interface OverlayProps {
   theme: AppTheme;
@@ -67,7 +92,7 @@ export function Overlay({
           isTop ? styles.panelTop : styles.panelBottom,
           panelStyleAnim,
           {
-            backgroundColor: theme.isLight ? '#F3F5F9' : '#141A26',
+            backgroundColor: overlayPanelColor(theme),
           },
         ]}
       >

@@ -1572,7 +1572,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
-    minHeight: 34,
+    minHeight: 38,
     maxWidth: '80%',
   },
   customizeChipText: {
