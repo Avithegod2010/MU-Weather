@@ -80,7 +80,8 @@
     "audit:accessibility": "node scripts/audit-accessibility.mjs",
     "lint": "eslint .",
     "test": "jest",
-    "audit:hardcoded": "node scripts/audit-hardcoded-strings.cjs"
+    "audit:hardcoded": "node scripts/audit-hardcoded-strings.cjs",
+    "verify:apk": "node scripts/verify-apk.cjs"
   },
   "private": true,
   "overrides": {
