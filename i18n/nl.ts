@@ -731,14 +731,14 @@ export const nl: Strings = {
   st_all_hidden: 'Alle kaarten zijn verborgen.',
   st_all_hidden_body: 'Open de dashboard-editor om er weer een paar aan te zetten.',
   visibility_hint: 'Horizontale zichtafstand',
-  moon_illum_day: '{n}% verlicht — dag {d}',
+  moon_illum_day: '{n}% verlicht - dag {d} van 29,5',
   f_daylight_delta: 'minuten daglicht vergeleken met gisteren',
   year_ago_low: '{date} — laag {t}',
   cal_optin_body: 'Bekijk de verwachting voor je komende afspraken. Agendatoegang blijft op je apparaat.',
   cal_no_events: 'Geen afspraken in de komende 7 dagen.',
   trend_next48: 'Komende 48 uur',
   trend_wind_to: 'wind naar {dir}',
-  cmp_fetching: 'Weer ophalen voor {city}',
+  cmp_fetching: 'Weer voor {n} steden laden',
   cmp_best_row: 'Beste waarde per rij gemarkeerd — livegegevens',
   aqi_conc_note: 'Concentraties in µg/m³ — live-metingen',
   share_credit: 'MU Weather — data van Open-Meteo',
@@ -749,5 +749,19 @@ export const nl: Strings = {
   home_choose_city: 'Kies een stad',
   geo_search_failed: 'Zoeken naar steden mislukt. Controleer je verbinding.',
   my_location: 'Mijn locatie',
+
+  // ── v1.6.0: personalization + localization ──
+  err_location_denied: 'Locatietoegang staat uit. Kies in plaats daarvan een stad.',
+  err_location_failed: 'Je locatie kon niet worden bepaald.',
+
+  // ── v1.6.0: personalization + localization ──
+  uv_advice_sunscreen: 'Zonnebrand aanbevolen',
+  uv_advice_low: 'Laag risico',
+
+  // ── v1.6.0: personalization + localization ──
+  widget_open_app: 'Open de app één keer om weer te laden',
+  widget_choose_city_hint: 'Houd deze widget ingedrukt en kies een stad',
+  widget_radar_loading: 'Radar laden.',
+  widget_no_sun_today: 'Vandaag geen zonsopkomst of -ondergang hier',
 
 };

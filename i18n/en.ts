@@ -1191,24 +1191,34 @@ export const en = {
 
   // ── v1.6.0: strings that were hardcoded in English ──
   visibility_hint: 'Horizontal sight distance',
-  moon_illum_day: '{n}% illuminated - day {d}',
+  moon_illum_day: '{n}% illuminated - day {d} of 29.5',
   f_daylight_delta: 'minutes of daylight vs yesterday',
   year_ago_low: '{date} - low {t}',
   cal_optin_body: 'See the forecast for your upcoming events. Calendar access stays on your device.',
   cal_no_events: 'No events in the next 7 days.',
   trend_next48: 'Next 48 hours',
   trend_wind_to: 'wind to {dir}',
-  cmp_fetching: 'Fetching weather for {city}',
-  cmp_best_row: 'Best value per row highlighted - live data',
-  aqi_conc_note: 'Concentrations in µg/m³ - live readings',
-  share_credit: 'MU Weather - data by Open-Meteo',
+  cmp_fetching: 'Fetching weather for {n} cities',
+  cmp_best_row: 'Best value per row highlighted · live data',
+  aqi_conc_note: 'Concentrations in µg/m³ · live readings',
+  share_credit: 'MU Weather · data by Open-Meteo',
   wind_gusts_up_to: 'Gusts up to {v}',
   alerts_eval_note: 'Alerts evaluate on every forecast refresh (app open or pull-to-refresh), with a 6-hour cooldown per alert type. Saved-city checks run in the background at most every 20 minutes. Pollen data covers Europe only.',
-  map_radar_hint: 'Interactive radar - pinch and drag to explore anywhere on Earth',
+  map_radar_hint: 'Interactive radar · pinch and drag to explore anywhere on Earth',
   home_updated: 'Updated {time}',
   home_choose_city: 'Choose a city',
   geo_search_failed: 'City search failed. Check your connection.',
   my_location: 'My Location',
+  err_location_denied: 'Location permission is off. Pick a city instead.',
+  err_location_failed: 'Could not determine your location.',
+  uv_advice_sunscreen: 'Sunscreen advised',
+  uv_advice_low: 'Low concern',
+
+  // ── v1.6.0: home-screen widgets ──
+  widget_open_app: 'Open the app once to load weather',
+  widget_choose_city_hint: 'Tap and hold this widget, then choose a city',
+  widget_radar_loading: 'Loading radar.',
+  widget_no_sun_today: 'No sunrise or sunset here today',
 };
 
 export type Strings = typeof en;

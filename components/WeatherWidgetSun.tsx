@@ -1,4 +1,5 @@
 import React from 'react';
+import { t } from '../utils/i18n';
 import {
   WIDGET_CORNER_RADIUS,
   widgetGradient,
@@ -127,7 +128,7 @@ export function WeatherWidgetSun({
         <>
           <TextWidget text="MU Weather" style={{ fontSize: 15, fontWeight: 'bold', color: C.dark.text }} />
           <TextWidget
-            text="Open the app once to load weather"
+            text={t('widget_open_app')}
             style={{ fontSize: 11, color: C.dark.subtle, marginTop: 4 }}
           />
         </>
@@ -193,7 +194,7 @@ export function renderWeatherWidgetSunFromBundle(
   events.sort((a, b) => a.date.getTime() - b.date.getTime());
   const next = events[0] ?? null;
 
-  const polarNote = next === null ? 'No sunrise or sunset here today' : '';
+  const polarNote = next === null ? t('widget_no_sun_today') : '';
   const sunriseEvent = events.find((entry) => entry.label === 'Sunrise');
   const sunsetEvent = events.find((entry) => entry.label === 'Sunset');
   const other = !next

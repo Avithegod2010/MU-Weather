@@ -223,7 +223,7 @@ export function DetailCards({
           />
         </View>
         <Text style={[styles.caption, { color: theme.textTertiary }]}>
-          {t('max_today')} · {uv !== null && uv >= 6 ? 'Sunscreen advised' : 'Low concern'}
+          {t('max_today')} · {uv !== null && uv >= 6 ? t('uv_advice_sunscreen') : t('uv_advice_low')}
         </Text>
       </View>
     </Card>) : null,
@@ -248,7 +248,7 @@ export function DetailCards({
           />
         </View>
         <Text style={[styles.caption, { color: theme.textTertiary }]}>
-          Dew point{' '}
+          {t('dew_point')}{' '}
           {current.dewPoint !== null ? `${Math.round(current.dewPoint)}°` : '--'} ·{' '}
           {current.dewPoint !== null
             ? dewPointComfort(current.temperature, current.dewPoint)
@@ -274,7 +274,7 @@ export function DetailCards({
                   : t('vis_poor')}
         </Text>
         <Text style={[styles.caption, { color: theme.textTertiary }]}>
-          Horizontal sight distance
+          {t('visibility_hint')}
         </Text>
       </View>
     </Card>) : null,
@@ -346,7 +346,9 @@ export function DetailCards({
               : t('new_moon_in_days').replace('{n}', String(milestone.days))}
           </Text>
           <Text style={[styles.caption, { color: theme.textTertiary }]}>
-            {moon.illumination}% illuminated · Day {Math.round(moon.ageDays)} of 29.5
+            {t('moon_illum_day')
+              .replace('{n}', String(moon.illumination))
+              .replace('{d}', String(Math.round(moon.ageDays)))}
           </Text>
         </View>
         <MoonPhaseVisual fraction={moon.illumination / 100} waxing={moon.ageDays < 14.77} />
@@ -400,7 +402,7 @@ export function DetailCards({
             {sunExtras.delta >= 0
               ? `+${sunExtras.delta}`
               : `${sunExtras.delta}`}{' '}
-            minutes of daylight vs yesterday
+            {t('f_daylight_delta')}
           </Text>
         ) : null}
       </View>
@@ -417,7 +419,9 @@ export function DetailCards({
               </Text>
             </View>
             <Text style={[styles.bandLabel, { color: theme.textSecondary }]}>
-              {yearAgoDateLabel} · low {Math.round(yearAgo.info.tMin)}°
+              {t('year_ago_low')
+                .replace('{date}', yearAgoDateLabel)
+                .replace('{t}', formatTemp(yearAgo.info.tMin))}
             </Text>
             {yearAgoDelta !== null ? (
               <Text

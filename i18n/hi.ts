@@ -731,14 +731,14 @@ export const hi: Strings = {
   st_all_hidden: 'सभी कार्ड छिपे हैं।',
   st_all_hidden_body: 'कुछ वापस लाने के लिए डैशबोर्ड एडिटर खोलें।',
   visibility_hint: 'क्षैतिज दृश्य दूरी',
-  moon_illum_day: '{n}% प्रकाशित — दिन {d}',
+  moon_illum_day: '{n}% प्रकाशित - 29.5 में से दिन {d}',
   f_daylight_delta: 'कल की तुलना में रोशनी के मिनट',
   year_ago_low: '{date} — न्यूनतम {t}',
   cal_optin_body: 'आगामी कार्यक्रमों के लिए पूर्वानुमान देखें। कैलेंडर डेटा इसी डिवाइस पर रहता है।',
   cal_no_events: 'अगले 7 दिनों में कोई कार्यक्रम नहीं है।',
   trend_next48: 'अगले 48 घंटे',
   trend_wind_to: 'हवा {dir} की ओर',
-  cmp_fetching: '{city} का मौसम लाया जा रहा है',
+  cmp_fetching: '{n} शहरों का मौसम लाया जा रहा है',
   cmp_best_row: 'हर पंक्ति का बेहतर मान हाइलाइट · लाइव डेटा',
   aqi_conc_note: 'µg/m³ में सांद्रता · लाइव रीडिंग',
   share_credit: 'MU Weather — डेटा Open-Meteo द्वारा',
@@ -749,5 +749,19 @@ export const hi: Strings = {
   home_choose_city: 'शहर चुनें',
   geo_search_failed: 'शहर खोज विफल। कनेक्शन जाँचें।',
   my_location: 'मेरा स्थान',
+
+  // ── v1.6.0: personalization + localization ──
+  err_location_denied: 'स्थान अनुमति बंद है। इसके बजाय कोई शहर चुनें।',
+  err_location_failed: 'आपका स्थान निर्धारित नहीं हो सका।',
+
+  // ── v1.6.0: personalization + localization ──
+  uv_advice_sunscreen: 'सनस्क्रीन की सलाह',
+  uv_advice_low: 'कम जोखिम',
+
+  // ── v1.6.0: personalization + localization ──
+  widget_open_app: 'मौसम लोड करने के लिए ऐप एक बार खोलें',
+  widget_choose_city_hint: 'इस विजेट को दबाकर रखें और शहर चुनें',
+  widget_radar_loading: 'रडार लोड हो रहा है।',
+  widget_no_sun_today: 'आज यहाँ सूर्योदय या सूर्यास्त नहीं है',
 
 };

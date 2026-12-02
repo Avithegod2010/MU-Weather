@@ -1,4 +1,5 @@
 import React from 'react';
+import { t } from '../utils/i18n';
 import { FlexWidget, ImageWidget, TextWidget } from 'react-native-android-widget';
 import { describeFreshness, widgetUpdatedLabel } from '../utils/widgetFreshness';
 import {
@@ -152,7 +153,7 @@ export function WeatherWidgetRadar({
             style={{ fontSize: 12, color: C.subtle, fontFamily: 'sans-serif-medium' }}
           />
           <TextWidget
-            text={stale ? 'Radar unavailable' : 'Loading radar…'}
+            text={stale ? t('radar_error') : t('widget_radar_loading')}
             style={{ fontSize: 10, color: C.faint, marginTop: 4 }}
           />
         </FlexWidget>

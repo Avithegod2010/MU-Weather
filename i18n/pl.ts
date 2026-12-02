@@ -1062,14 +1062,14 @@ export const pl: Strings = {
   st_all_hidden: 'Wszystkie karty są ukryte.',
   st_all_hidden_body: 'Otwórz edytor pulpitu, aby włączyć kilka z nich.',
   visibility_hint: 'Zasięg widzenia w poziomie',
-  moon_illum_day: '{n}% oświetlenia · dzień {d}',
+  moon_illum_day: '{n}% oświetlenia - dzień {d} z 29,5',
   f_daylight_delta: 'minuty światła dziennego względem wczoraj',
   year_ago_low: '{date} · minimum {t}',
   cal_optin_body: 'Zobacz prognozę dla nadchodzących wydarzeń. Dostęp do kalendarza pozostaje na urządzeniu.',
   cal_no_events: 'Brak wydarzeń w ciągu najbliższych 7 dni.',
   trend_next48: 'Najbliższe 48 godzin',
   trend_wind_to: 'wiatr w stronę {dir}',
-  cmp_fetching: 'Pobieranie pogody dla {city}',
+  cmp_fetching: 'Pobieranie pogody dla miast: {n}',
   cmp_best_row: 'Najlepsza wartość w każdym wierszu wyróżniona · dane na żywo',
   aqi_conc_note: 'Stężenia w µg/m³ · odczyty na żywo',
   share_credit: 'MU Weather · dane Open-Meteo',
@@ -1080,5 +1080,19 @@ export const pl: Strings = {
   home_choose_city: 'Wybierz miasto',
   geo_search_failed: 'Wyszukiwanie miasta nie powiodło się. Sprawdź połączenie.',
   my_location: 'Moja lokalizacja',
+
+  // ── v1.6.0: personalization + localization ──
+  err_location_denied: 'Dostęp do lokalizacji jest wyłączony. Wybierz miasto.',
+  err_location_failed: 'Nie udało się ustalić Twojej lokalizacji.',
+
+  // ── v1.6.0: personalization + localization ──
+  uv_advice_sunscreen: 'Zalecany krem z filtrem',
+  uv_advice_low: 'Niskie ryzyko',
+
+  // ── v1.6.0: personalization + localization ──
+  widget_open_app: 'Otwórz aplikację raz, aby wczytać pogodę',
+  widget_choose_city_hint: 'Przytrzymaj widżet i wybierz miasto',
+  widget_radar_loading: 'Wczytywanie radaru.',
+  widget_no_sun_today: 'Dziś nie ma tu wschodu ani zachodu słońca',
 
 };

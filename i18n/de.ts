@@ -731,14 +731,14 @@ export const de: Strings = {
   st_all_hidden: 'Alle Karten sind ausgeblendet.',
   st_all_hidden_body: 'Öffne den Dashboard-Editor, um wieder ein paar einzuschalten.',
   visibility_hint: 'Horizontale Sichtweite',
-  moon_illum_day: '{n}% beleuchtet – Tag {d}',
+  moon_illum_day: '{n}% beleuchtet - Tag {d} von 29,5',
   f_daylight_delta: 'Minuten Tageslicht im Vergleich zu gestern',
   year_ago_low: '{date} – Tief {t}',
   cal_optin_body: 'Sieh die Vorhersage für deine kommenden Termine. Der Kalenderzugriff bleibt auf deinem Gerät.',
   cal_no_events: 'Keine Termine in den nächsten 7 Tagen.',
   trend_next48: 'Nächste 48 Stunden',
   trend_wind_to: 'Wind nach {dir}',
-  cmp_fetching: 'Wetter für {city} wird geladen',
+  cmp_fetching: 'Wetter für {n} Städte wird geladen',
   cmp_best_row: 'Bester Wert pro Zeile hervorgehoben – Live-Daten',
   aqi_conc_note: 'Konzentrationen in µg/m³ – Live-Messwerte',
   share_credit: 'MU Weather – Daten von Open-Meteo',
@@ -749,5 +749,19 @@ export const de: Strings = {
   home_choose_city: 'Stadt wählen',
   geo_search_failed: 'Stadtsuche fehlgeschlagen. Prüfe deine Verbindung.',
   my_location: 'Mein Standort',
+
+  // ── v1.6.0: personalization + localization ──
+  err_location_denied: 'Standortfreigabe ist aus. Wähle stattdessen eine Stadt.',
+  err_location_failed: 'Dein Standort konnte nicht ermittelt werden.',
+
+  // ── v1.6.0: personalization + localization ──
+  uv_advice_sunscreen: 'Sonnencreme empfohlen',
+  uv_advice_low: 'Geringes Risiko',
+
+  // ── v1.6.0: personalization + localization ──
+  widget_open_app: 'Öffne die App einmal, um Wetter zu laden',
+  widget_choose_city_hint: 'Halte dieses Widget gedrückt und wähle eine Stadt',
+  widget_radar_loading: 'Radar wird geladen.',
+  widget_no_sun_today: 'Heute kein Sonnenauf- oder -untergang hier',
 
 };

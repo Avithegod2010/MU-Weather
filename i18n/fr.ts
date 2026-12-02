@@ -731,14 +731,14 @@ export const fr: Strings = {
   st_all_hidden: 'Toutes les cartes sont masquées.',
   st_all_hidden_body: 'Ouvrez l’éditeur du tableau de bord pour en réactiver quelques-unes.',
   visibility_hint: 'Distance de visibilité horizontale',
-  moon_illum_day: '{n} % illuminée - jour {d}',
+  moon_illum_day: '{n}% éclairée - jour {d} sur 29,5',
   f_daylight_delta: 'minutes de lumière du jour par rapport à hier',
   year_ago_low: '{date} - min. {t}',
   cal_optin_body: 'Voyez les prévisions de vos prochains événements. L’accès au calendrier reste sur votre appareil.',
   cal_no_events: 'Aucun événement dans les 7 prochains jours.',
   trend_next48: 'Prochaines 48 heures',
   trend_wind_to: 'vent de {dir}',
-  cmp_fetching: 'Récupération de la météo de {city}',
+  cmp_fetching: 'Chargement de la météo de {n} villes',
   cmp_best_row: 'Meilleure valeur de chaque ligne en évidence · données en direct',
   aqi_conc_note: 'Concentrations en µg/m³ · mesures en direct',
   share_credit: 'MU Weather - données d’Open-Meteo',
@@ -749,5 +749,19 @@ export const fr: Strings = {
   home_choose_city: 'Choisir une ville',
   geo_search_failed: 'La recherche de villes a échoué. Vérifiez votre connexion.',
   my_location: 'Ma position',
+
+  // ── v1.6.0: personalization + localization ──
+  err_location_denied: 'L’accès à la position est désactivé. Choisissez plutôt une ville.',
+  err_location_failed: 'Impossible de déterminer votre position.',
+
+  // ── v1.6.0: personalization + localization ──
+  uv_advice_sunscreen: 'Crème solaire conseillée',
+  uv_advice_low: 'Risque faible',
+
+  // ── v1.6.0: personalization + localization ──
+  widget_open_app: 'Ouvrez l’app une fois pour charger la météo',
+  widget_choose_city_hint: 'Appuyez longuement sur ce widget, puis choisissez une ville',
+  widget_radar_loading: 'Chargement du radar.',
+  widget_no_sun_today: 'Ni lever ni coucher du soleil ici aujourd’hui',
 
 };

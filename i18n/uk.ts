@@ -1041,14 +1041,14 @@ export const uk: Strings = {
   st_all_hidden: 'Усі картки приховано.',
   st_all_hidden_body: 'Відкрийте налаштування головного екрана, щоб повернути деякі з них.',
   visibility_hint: 'Дальність видимості по горизонталі',
-  moon_illum_day: 'Освітлено {n}% — день {d}',
+  moon_illum_day: 'Освітлено {n}% — день {d} з 29,5',
   f_daylight_delta: 'хвилин світлового дня порівняно з учорашнім',
   year_ago_low: '{date} — мінімум {t}',
   cal_optin_body: 'Дивіться прогноз для подій календаря. Доступ до календаря залишається на пристрої.',
   cal_no_events: 'Найближчими 7 днями подій немає.',
   trend_next48: 'Найближчі 48 годин',
   trend_wind_to: 'вітер — {dir}',
-  cmp_fetching: 'Завантажуємо погоду для {city}',
+  cmp_fetching: 'Завантажуємо погоду для міст: {n}',
   cmp_best_row: 'Найкраще значення в рядку виділено — дані в реальному часі',
   aqi_conc_note: 'Концентрації в мкг/м³ — поточні показники',
   share_credit: 'MU Weather — дані Open-Meteo',
@@ -1059,5 +1059,19 @@ export const uk: Strings = {
   home_choose_city: 'Вибрати місто',
   geo_search_failed: "Не вдалося знайти місто. Перевірте з'єднання.",
   my_location: 'Моє місцеположення',
+
+  // ── v1.6.0: personalization + localization ──
+  err_location_denied: 'Доступ до геолокації вимкнено. Виберіть місто вручну.',
+  err_location_failed: 'Не вдалося визначити місцеположення.',
+
+  // ── v1.6.0: personalization + localization ──
+  uv_advice_sunscreen: 'Радимо сонцезахисний крем',
+  uv_advice_low: 'Низький ризик',
+
+  // ── v1.6.0: personalization + localization ──
+  widget_open_app: 'Відкрийте застосунок один раз, щоб завантажити погоду',
+  widget_choose_city_hint: 'Натисніть і утримуйте віджет, потім виберіть місто',
+  widget_radar_loading: 'Завантаження радара.',
+  widget_no_sun_today: 'Сьогодні тут немає сходу або заходу сонця',
 
 };

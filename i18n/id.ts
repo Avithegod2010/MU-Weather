@@ -731,14 +731,14 @@ export const id: Strings = {
   st_all_hidden: 'Semua kartu disembunyikan.',
   st_all_hidden_body: 'Buka editor dasbor untuk mengaktifkan beberapa kembali.',
   visibility_hint: 'Jarak pandang horizontal',
-  moon_illum_day: '{n}% terang — hari {d}',
+  moon_illum_day: '{n}% tersinari - hari {d} dari 29,5',
   f_daylight_delta: 'menit siang dibanding kemarin',
   year_ago_low: '{date} — terendah {t}',
   cal_optin_body: 'Lihat prakiraan untuk acara yang akan datang. Akses kalender tetap di perangkat Anda.',
   cal_no_events: 'Tidak ada acara dalam 7 hari ke depan.',
   trend_next48: '48 Jam Ke Depan',
   trend_wind_to: 'angin ke {dir}',
-  cmp_fetching: 'Mengambil cuaca untuk {city}',
+  cmp_fetching: 'Memuat cuaca untuk {n} kota',
   cmp_best_row: 'Nilai terbaik per baris disorot · data langsung',
   aqi_conc_note: 'Konsentrasi dalam µg/m³ · pembacaan langsung',
   share_credit: 'MU Weather — data oleh Open-Meteo',
@@ -749,5 +749,19 @@ export const id: Strings = {
   home_choose_city: 'Pilih kota',
   geo_search_failed: 'Pencarian kota gagal. Periksa koneksi Anda.',
   my_location: 'Lokasi Saya',
+
+  // ── v1.6.0: personalization + localization ──
+  err_location_denied: 'Izin lokasi mati. Pilih kota sebagai gantinya.',
+  err_location_failed: 'Lokasi kamu tidak dapat ditentukan.',
+
+  // ── v1.6.0: personalization + localization ──
+  uv_advice_sunscreen: 'Disarankan tabir surya',
+  uv_advice_low: 'Risiko rendah',
+
+  // ── v1.6.0: personalization + localization ──
+  widget_open_app: 'Buka aplikasi sekali untuk memuat cuaca',
+  widget_choose_city_hint: 'Tekan lama widget ini lalu pilih kota',
+  widget_radar_loading: 'Memuat radar.',
+  widget_no_sun_today: 'Hari ini tidak ada matahari terbit atau terbenam di sini',
 
 };

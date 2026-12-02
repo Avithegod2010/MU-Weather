@@ -1,4 +1,5 @@
 import * as Location from 'expo-location';
+import { t } from '../utils/i18n';
 import type { GeoLocation } from '../api/types';
 
 export class LocationPermissionError extends Error {
@@ -19,14 +20,14 @@ export async function getCurrentLocation(): Promise<GeoLocation> {
   });
   const { latitude, longitude } = position.coords;
 
-  let name = 'My Location';
+  let name = t('my_location');
   let admin1: string | undefined;
   let country: string | undefined;
   try {
     const places = await Location.reverseGeocodeAsync({ latitude, longitude });
     const place = places[0];
     if (place) {
-      name = place.city || place.district || place.region || place.name || 'My Location';
+      name = place.city || place.district || place.region || place.name || t('my_location');
       admin1 = place.region ?? undefined;
       country = place.country ?? undefined;
     }

@@ -731,14 +731,14 @@ export const hu: Strings = {
   st_all_hidden: 'Minden kártya rejtve van.',
   st_all_hidden_body: 'Néhány visszaállításához nyisd meg az irányítópult-szerkesztőt.',
   visibility_hint: 'Vízszintes látótávolság',
-  moon_illum_day: '{n}% megvilágítottság · {d}. nap',
+  moon_illum_day: '{n}% megvilágított - {d}. nap a 29,5-ból',
   f_daylight_delta: 'nappali fény percei tegnaphoz képest',
   year_ago_low: '{date} · minimum {t}',
   cal_optin_body: 'Lásd a közelgő eseményeid előrejelzését. A naptár hozzáférés a készülékeden marad.',
   cal_no_events: 'Nincs esemény a következő 7 napban.',
   trend_next48: 'Következő 48 óra',
   trend_wind_to: 'szél {dir} irányba',
-  cmp_fetching: 'Időjárás letöltése: {city}',
+  cmp_fetching: 'Időjárás betöltése ennyi városra: {n}',
   cmp_best_row: 'Soronként a legjobb érték kiemelve · élő adatok',
   aqi_conc_note: 'Koncentrációk µg/m³-ben · élő mérések',
   share_credit: 'MU Weather · adatok: Open-Meteo',
@@ -749,5 +749,19 @@ export const hu: Strings = {
   home_choose_city: 'Válassz várost',
   geo_search_failed: 'A városkeresés nem sikerült. Ellenőrizd a kapcsolatot.',
   my_location: 'Az én helyszínem',
+
+  // ── v1.6.0: personalization + localization ──
+  err_location_denied: 'A helyhozzáférés ki van kapcsolva. Válassz inkább várost.',
+  err_location_failed: 'Nem sikerült meghatározni a helyzetedet.',
+
+  // ── v1.6.0: personalization + localization ──
+  uv_advice_sunscreen: 'Napvédő krém ajánlott',
+  uv_advice_low: 'Alacsony kockázat',
+
+  // ── v1.6.0: personalization + localization ──
+  widget_open_app: 'Nyisd meg egyszer az appot az időjárás betöltéséhez',
+  widget_choose_city_hint: 'Tartsd lenyomva a widgetet, és válassz várost',
+  widget_radar_loading: 'Radar betöltése.',
+  widget_no_sun_today: 'Ma nincs napkelte vagy napnyugta itt',
 
 };

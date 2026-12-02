@@ -33,6 +33,12 @@ jobs:
       - name: Static accessibility audit
         run: node scripts/audit-accessibility.mjs
 
+      - name: Hardcoded-string audit
+        run: node scripts/audit-hardcoded-strings.cjs
+
+      - name: Dashboard and onboarding unit tests
+        run: npx jest --ci --silent
+
       - name: Weather policy tests
         run: node scripts/test-weather-policies.mjs
 

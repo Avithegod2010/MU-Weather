@@ -1,4 +1,5 @@
 import React from 'react';
+import { t } from '../utils/i18n';
 import {
   WIDGET_CORNER_RADIUS,
   widgetGradient,
@@ -233,7 +234,7 @@ export function WeatherWidgetDashboard({
         <>
           <TextWidget text="MU Weather" style={{ fontSize: 15, fontWeight: 'bold', color: C.text }} />
           <TextWidget
-            text="Open the app once to load weather"
+            text={t('widget_open_app')}
             style={{ fontSize: 11, color: C.subtle, marginTop: 4 }}
           />
         </>

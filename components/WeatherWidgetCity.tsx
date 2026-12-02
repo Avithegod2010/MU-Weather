@@ -1,4 +1,5 @@
 import React from 'react';
+import { t } from '../utils/i18n';
 import {
   WIDGET_CORNER_RADIUS,
   widgetGradient,
@@ -76,8 +77,8 @@ export function WeatherWidgetCity({
   const C = themeKey ? widgetPaletteForTheme(themeKey, isLight ?? true) : widgetPaletteFor(sky);
   const emptyMessage =
     emptyReason === 'not_configured'
-      ? 'Tap and hold this widget, then choose a city'
-      : 'No saved data for this city yet';
+      ? t('widget_choose_city_hint')
+      : t('offline_banner_no_data');
   return (
     <FlexWidget
       style={{

@@ -731,14 +731,14 @@ export const bn: Strings = {
   st_all_hidden: 'সব কার্ড লুকোনো আছে।',
   st_all_hidden_body: 'কয়েকটি ফিরিয়ে আনতে ড্যাশবোর্ড সম্পাদক খুলুন।',
   visibility_hint: 'অনুভূমিক দৃশ্যমানতার দূরত্ব',
-  moon_illum_day: '{n}% আলোকিত — দিন {d}',
+  moon_illum_day: '{n}% আলোকিত - 29.5-এর মধ্যে দিন {d}',
   f_daylight_delta: 'গতকালের তুলনায় দিনের আলোর মিনিট',
   year_ago_low: '{date} — সর্বনিম্ন {t}',
   cal_optin_body: 'আপনার আসন্ন ইভেন্টের জন্য পূর্বাভাস দেখুন। ক্যালেন্ডারের ডেটা এই ডিভাইসেই থাকে।',
   cal_no_events: 'পরবর্তী ৭ দিনে কোনো ইভেন্ট নেই।',
   trend_next48: 'পরবর্তী ৪৮ ঘণ্টা',
   trend_wind_to: 'বাতাস {dir}-এর দিকে',
-  cmp_fetching: '{city}-এর জন্য আবহাওয়া আনা হচ্ছে',
+  cmp_fetching: '{n}টি শহরের আবহাওয়া আনা হচ্ছে',
   cmp_best_row: 'প্রতি সারিতে সেরা মান হাইলাইট · লাইভ ডেটা',
   aqi_conc_note: 'µg/m³-এ ঘনত্ব · লাইভ রিডিং',
   share_credit: 'MU Weather — তথ্য Open-Meteo-র',
@@ -749,5 +749,19 @@ export const bn: Strings = {
   home_choose_city: 'শহর বেছে নিন',
   geo_search_failed: 'শহর খোঁজা ব্যর্থ। আপনার সংযোগ যাচাই করুন।',
   my_location: 'আমার অবস্থান',
+
+  // ── v1.6.0: personalization + localization ──
+  err_location_denied: 'অবস্থানের অনুমতি বন্ধ আছে। এর বদলে একটি শহর বেছে নিন।',
+  err_location_failed: 'আপনার অবস্থান নির্ধারণ করা যায়নি।',
+
+  // ── v1.6.0: personalization + localization ──
+  uv_advice_sunscreen: 'সানস্ক্রিন পরামর্শ',
+  uv_advice_low: 'কম ঝুঁকি',
+
+  // ── v1.6.0: personalization + localization ──
+  widget_open_app: 'আবহাওয়া লোড করতে অ্যাপটি একবার খুলুন',
+  widget_choose_city_hint: 'এই উইজেটটি চেপে ধরে একটি শহর বেছে নিন',
+  widget_radar_loading: 'রাডার লোড হচ্ছে।',
+  widget_no_sun_today: 'আজ এখানে সূর্যোদয় বা সূর্যাস্ত নেই',
 
 };

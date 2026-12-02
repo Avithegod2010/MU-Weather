@@ -88,7 +88,7 @@ export function AqiGauge({ theme, scale = 'us', usAqi, euAqi, pm2_5, pm10, ozone
       </View>
 
       <Text style={[styles.subtext, { color: theme.textTertiary }]}>
-        Concentrations in µg/m³ · live readings
+        {t('aqi_conc_note')}
       </Text>
     </View>
   );

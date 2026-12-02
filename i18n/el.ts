@@ -731,14 +731,14 @@ export const el: Strings = {
   st_all_hidden: 'Όλες οι κάρτες είναι κρυφές.',
   st_all_hidden_body: 'Ανοίξτε τον επεξεργαστή του πίνακα για να επαναφέρετε μερικές.',
   visibility_hint: 'Οριζόντια απόσταση ορατότητας',
-  moon_illum_day: '{n}% φωτισμένη — ημέρα {d}',
+  moon_illum_day: '{n}% φωτισμένη - ημέρα {d} από 29,5',
   f_daylight_delta: 'λεπτά φωτός ημέρας σε σχέση με χθες',
   year_ago_low: '{date} — ελάχ. {t}',
   cal_optin_body: 'Δείτε την πρόγνωση για τις επερχόμενες εκδηλώσεις σας. Η πρόσβαση στο ημερολόγιο παραμένει στη συσκευή σας.',
   cal_no_events: 'Δεν υπάρχουν εκδηλώσεις τις επόμενες 7 ημέρες.',
   trend_next48: 'Επόμενες 48 ώρες',
   trend_wind_to: 'άνεμος προς {dir}',
-  cmp_fetching: 'Λήψη καιρού για {city}',
+  cmp_fetching: 'Φόρτωση καιρού για {n} πόλεις',
   cmp_best_row: 'Η καλύτερη τιμή ανά γραμμή επισημαίνεται · ζωντανά δεδομένα',
   aqi_conc_note: 'Συγκεντρώσεις σε µg/m³ · ζωντανές μετρήσεις',
   share_credit: 'MU Weather — δεδομένα από Open-Meteo',
@@ -749,5 +749,19 @@ export const el: Strings = {
   home_choose_city: 'Επιλέξτε πόλη',
   geo_search_failed: 'Η αναζήτηση πόλης απέτυχε. Ελέγξτε τη σύνδεσή σας.',
   my_location: 'Η τοποθεσία μου',
+
+  // ── v1.6.0: personalization + localization ──
+  err_location_denied: 'Η άδεια τοποθεσίας είναι απενεργοποιημένη. Διάλεξε πόλη.',
+  err_location_failed: 'Δεν ήταν δυνατός ο προσδιορισμός της τοποθεσίας σου.',
+
+  // ── v1.6.0: personalization + localization ──
+  uv_advice_sunscreen: 'Συνιστάται αντηλιακό',
+  uv_advice_low: 'Χαμηλός κίνδυνος',
+
+  // ── v1.6.0: personalization + localization ──
+  widget_open_app: 'Άνοιξε την εφαρμογή μία φορά για να φορτώσει ο καιρός',
+  widget_choose_city_hint: 'Κράτησε πατημένο το widget και διάλεξε πόλη',
+  widget_radar_loading: 'Φόρτωση ραντάρ.',
+  widget_no_sun_today: 'Σήμερα δεν υπάρχει ανατολή ή δύση εδώ',
 
 };

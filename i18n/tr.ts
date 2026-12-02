@@ -1062,14 +1062,14 @@ export const tr: Strings = {
   st_all_hidden: 'Tüm kartlar gizli.',
   st_all_hidden_body: 'Birkaçını geri getirmek için pano düzenleyicisini açın.',
   visibility_hint: 'Yatay görüş mesafesi',
-  moon_illum_day: '%{n} aydınlık · {d}. gün',
+  moon_illum_day: '%{n} aydınlık - 29,5 günün {d}. günü',
   f_daylight_delta: 'düne göre gün ışığı dakikaları',
   year_ago_low: '{date} · en düşük {t}',
   cal_optin_body: 'Yaklaşan etkinlikleriniz için tahmini görün. Takvim erişimi cihazınızda kalır.',
   cal_no_events: 'Önümüzdeki 7 günde etkinlik yok.',
   trend_next48: 'Önümüzdeki 48 saat',
   trend_wind_to: 'rüzgâr {dir} yönüne doğru',
-  cmp_fetching: '{city} için hava durumu alınıyor',
+  cmp_fetching: '{n} şehir için hava durumu yükleniyor',
   cmp_best_row: 'Her satırdaki en iyi değer vurgulandı · canlı veriler',
   aqi_conc_note: 'µg/m³ cinsinden derişimler · canlı ölçümler',
   share_credit: "MU Weather · veriler Open-Meteo'dan",
@@ -1080,5 +1080,19 @@ export const tr: Strings = {
   home_choose_city: 'Şehir seçin',
   geo_search_failed: 'Şehir araması başarısız. Bağlantınızı kontrol edin.',
   my_location: 'Konumum',
+
+  // ── v1.6.0: personalization + localization ──
+  err_location_denied: 'Konum izni kapalı. Bunun yerine bir şehir seç.',
+  err_location_failed: 'Konumun belirlenemedi.',
+
+  // ── v1.6.0: personalization + localization ──
+  uv_advice_sunscreen: 'Güneş kremi önerilir',
+  uv_advice_low: 'Düşük risk',
+
+  // ── v1.6.0: personalization + localization ──
+  widget_open_app: 'Hava durumunu yüklemek için uygulamayı bir kez aç',
+  widget_choose_city_hint: 'Bu widget’a basılı tut ve bir şehir seç',
+  widget_radar_loading: 'Radar yükleniyor.',
+  widget_no_sun_today: 'Bugün burada gün doğumu veya batımı yok',
 
 };

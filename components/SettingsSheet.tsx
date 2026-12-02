@@ -56,15 +56,21 @@ import {
   Sunrise,
   Star,
   Play,
+  Search,
+  X,
+  RotateCcw,
+  GripVertical,
+  SlidersHorizontal,
 } from '../utils/uiIcons';
 import type { LucideIcon } from 'lucide-react-native';
 import appJson from '../app.json';
+import { Linking, TextInput } from 'react-native';
+import { effectiveLanguage } from '../hooks/useSettings';
 import { Overlay } from './Overlay';
 import { haptics } from '../utils/haptics';
 import { cancelDigest, type AccuracyEntry } from '../hooks/useDigest';
 import type { AppSettings } from '../hooks/useSettings';
 import { DETAIL_ANIM_OPTIONS } from '../utils/detailAnimations';
-import { TILE_GROUPS } from '../config/tiles';
 import { BACKGROUND_OPTIONS } from '../config/backgrounds';
 import { COLOR_THEMES } from '../config/colorThemes';
 import { LANGUAGES, t, type StringKey } from '../utils/i18n';
@@ -77,42 +83,6 @@ import { LocalQualityDataManager } from './LocalQualityDataManager';
 import type { ProviderCheck } from '../api/providers';
 import type { AppTheme } from '../theme/palettes';
 
-/** Every adjust-tiles label, translated. */
-const TILE_LABEL_KEYS: Record<string, StringKey> = {
-  wind: 'tile_wind',
-  aqi: 'tile_aqi',
-  uv: 'tile_uv',
-  humidity: 'tile_humidity',
-  visibility: 'tile_visibility',
-  pressure: 'tile_pressure',
-  precipitation: 'tile_precipitation',
-  rainToday: 'tile_raintoday',
-  moon: 'tile_moon',
-  health: 'tile_health',
-  pollen: 'tile_pollen',
-  snow: 'tile_snow',
-  graphs: 'tile_graphs',
-  sunTwilight: 'tile_sun_twilight',
-  journal: 'tile_journal',
-  yearReview: 'tile_yearreview',
-  highlights: 'tile_highlights',
-  nowcast: 'tile_nowcast',
-  rainChart: 'tile_rainchart',
-  hourly: 'tile_hourly',
-  daily: 'tile_daily',
-  trend: 'tile_trend',
-  pastWeek: 'tile_pastweek',
-  climate: 'tile_climate',
-  onThisDay: 'tile_onthisday',
-  warnings: 'tile_warnings',
-  activity: 'tile_activity',
-  tripPlanner: 'tile_trip',
-  calendar: 'tile_calendar',
-  marine: 'tile_marine',
-  aurora: 'tile_aurora',
-  bestWindow: 'tile_best_window',
-  records: 'tile_records',
-};
 
 /**
  * One-tap unit profiles for Settings -> Units. The individual toggles below
@@ -148,6 +118,10 @@ interface SettingsSheetProps {
   primaryTemp: number | null;
   lastUpdated: number | null;
   accuracyHistory: AccuracyEntry[];
+  /** Opens the full-screen dashboard editor (the old "Adjust tiles" list). */
+  onOpenDashboard: () => void;
+  /** Reopens the first-launch setup flow. */
+  onRestartSetup: () => void;
 }
 
 async function ensureNotificationPermission(): Promise<boolean> {
@@ -157,47 +131,47 @@ async function ensureNotificationPermission(): Promise<boolean> {
   return requested === 'granted';
 }
 
-type SheetView = 'main' | 'sources' | 'tiles' | 'language' | 'about';
+type SheetView = 'main' | 'sources' | 'language' | 'about';
 
 /** App version shown in the About view (kept in sync with app.json). */
 const APP_VERSION: string = appJson.expo.version;
 
-const TILE_ICONS: Record<string, LucideIcon> = {
-  highlights: Zap,
-  nowcast: Radar,
-  rainChart: Droplet,
-  hourly: Clock,
-  daily: CalendarDays,
-  trend: TrendingUp,
-  activity: Footprints,
-  calendar: CloudSun,
-  marine: Sailboat,
-  // ── bot2: aurora + alerts + wear ──
-  aurora: Sparkles,
-  bestWindow: Clock,
-  wind: Wind,
-  aqi: Gauge,
-  uv: Sun,
-  humidity: Droplets,
-  visibility: Eye,
-  pressure: Gauge,
-  precipitation: Umbrella,
-  rainToday: Droplets,
-  moon: MoonIcon,
-  health: HeartPulse,
-  pollen: Flower2,
-  snow: Snowflake,
-  graphs: TrendingUp,
-  sunTwilight: Sunrise,
-  pastWeek: Clock3,
-  tripPlanner: Luggage,
-  climate: Thermometer,
-  onThisDay: CalendarDays,
-  warnings: TriangleAlert,
-  journal: Thermometer,
-  yearReview: CalendarDays,
-  records: Star,
-};
+/**
+ * What the settings search can find. The label is always translated, so the
+ * search works in the user's own language; the aliases add English terms (and
+ * the everyday synonym users reach for) on top.
+ */
+interface SettingsSearchEntry {
+  key: string;
+  labelKey: StringKey;
+  aliases: string[];
+  target: SheetView | 'dashboard' | 'feedback' | 'setup';
+  Icon: LucideIcon;
+}
+
+const SETTINGS_SEARCH: SettingsSearchEntry[] = [
+  { key: 'language', labelKey: 's_language', aliases: ['language', 'locale'], target: 'language', Icon: Languages },
+  { key: 'systemLang', labelKey: 's_language_system', aliases: ['system language', 'device language'], target: 'language', Icon: SlidersHorizontal },
+  { key: 'dashboard', labelKey: 'dash_edit', aliases: ['cards', 'arrange', 'order', 'layout', 'dashboard', 'widgets'], target: 'dashboard', Icon: LayoutGrid },
+  { key: 'units', labelKey: 's_unit_presets', aliases: ['units', 'metric', 'imperial'], target: 'main', Icon: Gauge },
+  { key: 'temperature', labelKey: 's_temp', aliases: ['temperature', 'celsius', 'fahrenheit'], target: 'main', Icon: Thermometer },
+  { key: 'wind', labelKey: 's_wind', aliases: ['wind', 'beaufort'], target: 'main', Icon: Wind },
+  { key: 'pressure', labelKey: 's_pressure', aliases: ['pressure', 'barometer'], target: 'main', Icon: Gauge },
+  { key: 'clock', labelKey: 's_clock', aliases: ['clock', 'time format'], target: 'main', Icon: Clock },
+  { key: 'theme', labelKey: 's_theme', aliases: ['theme', 'dark', 'light', 'colour', 'color'], target: 'main', Icon: Palette },
+  { key: 'density', labelKey: 's_density', aliases: ['density', 'compact'], target: 'main', Icon: Rows3 },
+  { key: 'haptics', labelKey: 's_haptics', aliases: ['haptics', 'vibration'], target: 'main', Icon: Vibrate },
+  { key: 'notifications', labelKey: 's_bgalerts', aliases: ['notifications', 'alerts', 'background'], target: 'main', Icon: Bell },
+  { key: 'digest', labelKey: 's_digest', aliases: ['digest', 'daily summary'], target: 'main', Icon: Sun },
+  { key: 'quiet', labelKey: 's_quiet_hours', aliases: ['quiet hours', 'silent'], target: 'main', Icon: Bell },
+  { key: 'custom', labelKey: 's_custom_alerts', aliases: ['custom alert', 'rule'], target: 'main', Icon: Zap },
+  { key: 'sunrise', labelKey: 's_sunrise_alarm', aliases: ['sunrise', 'alarm', 'wake'], target: 'main', Icon: Sunrise },
+  { key: 'sources', labelKey: 's_sources', aliases: ['sources', 'data', 'providers'], target: 'sources', Icon: Database },
+  { key: 'about', labelKey: 'about_title', aliases: ['about', 'version', 'privacy'], target: 'about', Icon: Info },
+  { key: 'translation', labelKey: 'tf_title', aliases: ['translation', 'translate', 'language error'], target: 'feedback', Icon: Languages },
+  { key: 'setup', labelKey: 'ob2_restart', aliases: ['setup', 'onboarding', 'first launch'], target: 'setup', Icon: RotateCcw },
+];
+
 
 interface SegmentedOption {
   value: string;
@@ -279,10 +253,70 @@ export function SettingsSheet({
   primaryTemp,
   lastUpdated,
   accuracyHistory,
+  onOpenDashboard,
+  onRestartSetup,
 }: SettingsSheetProps) {
   const inputColor = theme.isLight ? '#1C2431' : '#FFFFFF';
   const [view, setView] = useState<SheetView>('main');
+  const [settingsQuery, setSettingsQuery] = useState('');
+  const [reportProblem, setReportProblem] = useState(false);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
+
+  /** Lower-cased query, so matching is cheap and case-insensitive. */
+  const settingsRank = settingsQuery.trim().toLowerCase();
+  const settingsMatches =
+    settingsRank.length > 0
+      ? SETTINGS_SEARCH.filter((entry) => {
+          const label = t(entry.labelKey).toLowerCase();
+          return (
+            label.includes(settingsRank) ||
+            entry.aliases.some((alias) => alias.includes(settingsRank))
+          );
+        })
+      : [];
+
+  /**
+   * Opens a GitHub issue with the language and version filled in. Free, no
+   * backend, and the user sees exactly what will be posted before sending.
+   */
+  const reportTranslation = async () => {
+    const languageName =
+      LANGUAGES.find((option) => option.key === effectiveLanguage(settings))?.name ?? 'English';
+    const body = [
+      `Language: ${languageName} (${effectiveLanguage(settings)})`,
+      `App version: ${APP_VERSION}`,
+      '',
+      'What is wrong or missing?',
+      '',
+    ].join('\n');
+    const url = `https://github.com/Avithegod2010/MU-Weather/issues/new?title=${encodeURIComponent(
+      `[Translation] ${languageName}`,
+    )}&body=${encodeURIComponent(body)}`;
+    try {
+      await Linking.openURL(url);
+      setReportProblem(false);
+    } catch {
+      setReportProblem(true);
+    }
+  };
+
+  const runSearchEntry = (entry: SettingsSearchEntry) => {
+    haptics.select();
+    setSettingsQuery('');
+    if (entry.target === 'dashboard') {
+      onOpenDashboard();
+      return;
+    }
+    if (entry.target === 'setup') {
+      onRestartSetup();
+      return;
+    }
+    if (entry.target === 'feedback') {
+      void reportTranslation();
+      return;
+    }
+    setView(entry.target);
+  };
   const [exportTemperature, setExportTemperature] = useState(true);
   const [exportPrecipitation, setExportPrecipitation] = useState(true);
   /** One preview player at a time; released when the next tone plays. */
@@ -437,9 +471,7 @@ export function SettingsSheet({
               ? t('about_title')
               : view === 'sources'
                 ? t('s_sources')
-                : view === 'tiles'
-                  ? t('s_adjust')
-                  : t('s_language')}
+                : t('s_language')}
           </Text>
         </View>
       )}
@@ -451,6 +483,73 @@ export function SettingsSheet({
           showsVerticalScrollIndicator={false}
           nestedScrollEnabled
         >
+          <View style={[styles.searchRow, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <Search size={17} color={theme.textTertiary} strokeWidth={2.2} />
+            <TextInput
+              value={settingsQuery}
+              onChangeText={setSettingsQuery}
+              placeholder={t('ss_placeholder')}
+              placeholderTextColor={theme.textTertiary}
+              accessibilityLabel={t('ss_placeholder')}
+              style={[styles.searchInput, { color: inputColor }]}
+              autoCorrect={false}
+              returnKeyType="search"
+            />
+            {settingsQuery.length > 0 ? (
+              <Pressable
+                onPress={() => setSettingsQuery('')}
+                accessibilityRole="button"
+                accessibilityLabel={t('ss_clear')}
+                hitSlop={8}
+              >
+                <X size={16} color={theme.textTertiary} strokeWidth={2.4} />
+              </Pressable>
+            ) : null}
+          </View>
+
+          {settingsRank.length > 0 ? (
+            settingsMatches.length > 0 ? (
+              <>
+                <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+                  {t('ss_results')}
+                </Text>
+                {settingsMatches.map((entry) => {
+                  const EntryIcon = entry.Icon;
+                  return (
+                    <Pressable
+                      key={entry.key}
+                      onPress={() => runSearchEntry(entry)}
+                      accessibilityRole="button"
+                      accessibilityLabel={t(entry.labelKey)}
+                      style={({ pressed }) => [
+                        styles.row,
+                        { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+                        pressed && { opacity: 0.75 },
+                      ]}
+                    >
+                      <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+                        <EntryIcon size={20} color={theme.textPrimary} strokeWidth={2} />
+                      </View>
+                      <View style={styles.rowTexts}>
+                        <Text style={[styles.rowTitle, { color: inputColor }]}>
+                          {t(entry.labelKey)}
+                        </Text>
+                      </View>
+                      <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
+                    </Pressable>
+                  );
+                })}
+              </>
+            ) : (
+              <View style={[styles.noteCard, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+                <Search size={16} color={theme.textSecondary} strokeWidth={2.2} />
+                <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+                  {t('ss_none').replace('{q}', settingsQuery.trim())} {t('ss_none_hint')}
+                </Text>
+              </View>
+            )
+          ) : null}
+
           <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>{t('s_sec_feedback')}</Text>
           <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
             <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
@@ -797,9 +896,10 @@ export function SettingsSheet({
           <Pressable
             onPress={() => {
               haptics.select();
-              setView('tiles');
+              onOpenDashboard();
             }}
             accessibilityRole="button"
+            accessibilityLabel={`${t('dash_edit')}. ${t('dash_intro')}`}
             style={({ pressed }) => [
               styles.row,
               { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
@@ -810,9 +910,9 @@ export function SettingsSheet({
               <LayoutGrid size={20} color={theme.textPrimary} strokeWidth={2} />
             </View>
             <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_adjust')}</Text>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('dash_edit')}</Text>
               <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_adjust_sub')}
+                {t('dash_intro')}
               </Text>
             </View>
             <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
@@ -1082,11 +1182,39 @@ export function SettingsSheet({
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_language')}</Text>
               <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {LANGUAGES.find((l) => l.key === settings.language)?.native ?? 'English'}
+                {LANGUAGES.find(
+                  (l) => l.key === (settings.languageFollowsSystem ? effectiveLanguage(settings) : settings.language),
+                )?.native ?? 'English'}
               </Text>
             </View>
             <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
           </Pressable>
+          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <SlidersHorizontal size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_language_system')}</Text>
+              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                {t('s_language_system_sub')}
+              </Text>
+            </View>
+            <SlidingSwitch theme={theme}
+              accessibilityLabel={t('s_language_system')}
+              value={ready ? settings.languageFollowsSystem : false}
+              onValueChange={(value) => {
+                if (value) {
+                  haptics.success();
+                } else {
+                  haptics.light();
+                }
+                onUpdate({ languageFollowsSystem: value });
+              }}
+              trackColor={{ true: theme.accent, false: theme.trackColor }}
+              thumbColor={settings.languageFollowsSystem ? '#FFFFFF' : theme.textTertiary}
+              ios_backgroundColor={theme.trackColor}
+            />
+          </View>
           <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
             <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
               <Gauge size={20} color={theme.textPrimary} strokeWidth={2} />
@@ -1332,6 +1460,62 @@ export function SettingsSheet({
             <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
           </Pressable>
 
+          <Pressable
+            onPress={() => {
+              haptics.select();
+              void reportTranslation();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('tf_title')}. ${t('tf_sub')}`}
+            style={({ pressed }) => [
+              styles.row,
+              { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <Languages size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('tf_title')}</Text>
+              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                {t('tf_sub')}
+              </Text>
+            </View>
+            <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
+          </Pressable>
+          <View style={[styles.noteCard, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <Info size={16} color={theme.textSecondary} strokeWidth={2.2} />
+            <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+              {reportProblem ? t('tf_unavailable') : t('tf_note')}
+            </Text>
+          </View>
+
+          <Pressable
+            onPress={() => {
+              haptics.select();
+              onRestartSetup();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('ob2_restart')}. ${t('ob2_restart_sub')}`}
+            style={({ pressed }) => [
+              styles.row,
+              { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <RotateCcw size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('ob2_restart')}</Text>
+              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                {t('ob2_restart_sub')}
+              </Text>
+            </View>
+            <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
+          </Pressable>
+
           <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>
             {t('backup_section')}
           </Text>
@@ -1542,65 +1726,6 @@ export function SettingsSheet({
                 <Info size={16} color={theme.textSecondary} strokeWidth={2.2} />
                 <Text style={[styles.noteText, { color: theme.textSecondary }]}>
                   {t('s_lang_note')}
-                </Text>
-              </View>
-            </>
-          ) : view === 'tiles' ? (
-            <>
-              <Text style={[styles.intro, { color: theme.textSecondary }]}>
-                {t('s_tiles_intro')}
-              </Text>
-              {TILE_GROUPS.map((group) => (
-                <View key={group.title}>
-                  <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>
-                    {t(group.title === 'Main sections' ? 'tile_group_main' : 'tile_group_detail')}
-                  </Text>
-                  {group.tiles.map((tile) => {
-                    const TileIcon = TILE_ICONS[tile.key] ?? Sparkles;
-                    const visible = !(settings.hiddenTiles ?? []).includes(tile.key);
-                    return (
-                      <View
-                        key={tile.key}
-                        style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}
-                      >
-                        <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-                          <TileIcon size={20} color={theme.textPrimary} strokeWidth={2} />
-                        </View>
-                        <View style={styles.rowTexts}>
-                          <Text style={[styles.rowTitle, { color: inputColor }]}>
-                            {t(TILE_LABEL_KEYS[tile.key])}
-                          </Text>
-                        </View>
-                        <SlidingSwitch theme={theme}
-                          accessibilityLabel={t(TILE_LABEL_KEYS[tile.key])}
-                          value={ready ? visible : true}
-                          onValueChange={(value) => {
-                            if (value) {
-                              haptics.success();
-                            } else {
-                              haptics.light();
-                            }
-                            const next = new Set(settings.hiddenTiles ?? []);
-                            if (value) {
-                              next.delete(tile.key);
-                            } else {
-                              next.add(tile.key);
-                            }
-                            onUpdate({ hiddenTiles: Array.from(next) });
-                          }}
-                          trackColor={{ true: theme.accent, false: theme.trackColor }}
-                          thumbColor={visible ? '#FFFFFF' : theme.textTertiary}
-                          ios_backgroundColor={theme.trackColor}
-                        />
-                      </View>
-                    );
-                  })}
-                </View>
-              ))}
-              <View style={[styles.noteCard, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-                <Info size={16} color={theme.textSecondary} strokeWidth={2.2} />
-                <Text style={[styles.noteText, { color: theme.textSecondary }]}>
-                  {t('s_tiles_note')}
                 </Text>
               </View>
             </>
@@ -2031,5 +2156,21 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12.5,
     lineHeight: 18,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    minHeight: 46,
+    marginBottom: 4,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14.5,
+    fontFamily: F.regular,
+    paddingVertical: 10,
   },
 });

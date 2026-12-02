@@ -1041,14 +1041,14 @@ export const ru: Strings = {
   st_all_hidden: 'Все карточки скрыты.',
   st_all_hidden_body: 'Откройте настройку главного экрана, чтобы вернуть некоторые из них.',
   visibility_hint: 'Дальность видимости по горизонтали',
-  moon_illum_day: 'Освещено {n}% — день {d}',
+  moon_illum_day: 'Освещено {n}% — день {d} из 29,5',
   f_daylight_delta: 'минут светового дня по сравнению со вчерашним днём',
   year_ago_low: '{date} — минимум {t}',
   cal_optin_body: 'Смотрите прогноз для событий календаря. Доступ к календарю остаётся на устройстве.',
   cal_no_events: 'В ближайшие 7 дней событий нет.',
   trend_next48: 'Ближайшие 48 часов',
   trend_wind_to: 'ветер — {dir}',
-  cmp_fetching: 'Загружаем погоду для {city}',
+  cmp_fetching: 'Загружаем погоду для городов: {n}',
   cmp_best_row: 'Лучшее значение в строке выделено — данные в реальном времени',
   aqi_conc_note: 'Концентрации в мкг/м³ — текущие показания',
   share_credit: 'MU Weather — данные Open-Meteo',
@@ -1059,5 +1059,19 @@ export const ru: Strings = {
   home_choose_city: 'Выбрать город',
   geo_search_failed: 'Не удалось найти город. Проверьте соединение.',
   my_location: 'Моё местоположение',
+
+  // ── v1.6.0: personalization + localization ──
+  err_location_denied: 'Доступ к геопозиции выключен. Выберите город вручную.',
+  err_location_failed: 'Не удалось определить местоположение.',
+
+  // ── v1.6.0: personalization + localization ──
+  uv_advice_sunscreen: 'Рекомендуется солнцезащитный крем',
+  uv_advice_low: 'Низкий риск',
+
+  // ── v1.6.0: personalization + localization ──
+  widget_open_app: 'Откройте приложение один раз, чтобы загрузить погоду',
+  widget_choose_city_hint: 'Нажмите и удерживайте виджет, затем выберите город',
+  widget_radar_loading: 'Загрузка радара.',
+  widget_no_sun_today: 'Сегодня здесь нет восхода или заката',
 
 };

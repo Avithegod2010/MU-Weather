@@ -1,4 +1,4 @@
-import { t } from '../utils/i18n';
+import { getLanguage, t } from '../utils/i18n';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { F } from '../theme/typography';
 import {
@@ -43,6 +43,7 @@ import {
   Navigation2,
   Database,
   LayoutGrid,
+  LocateFixed,
   } from '../utils/uiIcons';
 import { ShareCard } from '../components/ShareCard';
 import { TrendChart } from '../components/TrendChart';
@@ -128,7 +129,7 @@ import { useNwsWarnings } from '../hooks/useNwsWarnings';
 import { useCanadaAlerts } from '../hooks/useCanadaAlerts';
 import { useYearDays } from '../hooks/useYearDays';
 import { useOnboarding } from '../hooks/useOnboarding';
-import { OnboardingSheet } from '../components/OnboardingSheet';
+import { OnboardingFlow } from '../components/OnboardingFlow';
 import { DashboardEditor } from '../components/DashboardEditor';
 import {
   CHAPTER_TITLE_KEYS,
@@ -565,23 +566,36 @@ export function HomeScreen() {
         setBootstrapped(true);
         return;
       }
-      try {
-        const current = await getCurrentLocation();
-        setActive(current);
-        void saveLastLocation(current);
-        setLocationError(null);
-      } catch (error) {
-        if (error instanceof LocationPermissionError) {
-          setLocationError('Location permission is off. Pick a city instead.');
-        } else {
-          setLocationError('Could not determine your location.');
-        }
-        setSearchOpen(true);
-      } finally {
-        setLocating(false);
-        setBootstrapped(true);
-      }
+      // v1.6.0: launching the app no longer asks for location permission. On a
+      // fresh install the setup flow offers "use my location" as an explicit
+      // button, and the home screen offers "choose a city". A permission dialog
+      // on first paint is exactly what the spec rules out.
+      setLocating(false);
+      setBootstrapped(true);
     })();
+  }, []);
+
+  /**
+   * The only place that asks for location permission. Returns a reason instead
+   * of throwing so the setup flow can say what happened.
+   */
+  const useDeviceLocation = useCallback(async (): Promise<{
+    ok: boolean;
+    reason?: 'denied' | 'failed';
+  }> => {
+    try {
+      const current = await getCurrentLocation();
+      setActive(current);
+      void saveLastLocation(current);
+      setLocationError(null);
+      return { ok: true };
+    } catch (error) {
+      const reason = error instanceof LocationPermissionError ? 'denied' : 'failed';
+      setLocationError(
+        reason === 'denied' ? t('err_location_denied') : t('err_location_failed'),
+      );
+      return { ok: false, reason };
+    }
   }, []);
 
   const selectLocation = useCallback((location: GeoLocation) => {
@@ -1203,11 +1217,14 @@ export function HomeScreen() {
               <Reveal delay={100}>
                 <View style={styles.footerRow}>
                   <Text style={[styles.credit, { color: theme.textTertiary }]}>
-                    Updated{' '}
-                    {new Date(weather.data.fetchedAt).toLocaleTimeString([], {
-                      hour: 'numeric',
-                      minute: '2-digit',
-                    })}
+                    {t('home_updated').replace(
+                      '{time}',
+                      new Date(weather.data.fetchedAt).toLocaleTimeString(getLanguage(), {
+                        hour: settings.timeFormat === '24h' ? '2-digit' : 'numeric',
+                        minute: '2-digit',
+                        hour12: settings.timeFormat !== '24h',
+                      }),
+                    )}
                   </Text>
                 </View>
               </Reveal>
@@ -1231,6 +1248,7 @@ export function HomeScreen() {
           <Pressable
             onPress={() => setSearchOpen(true)}
             accessibilityRole="button"
+            accessibilityLabel={t('home_choose_city')}
             style={({ pressed }) => [
               styles.pickButton,
               { backgroundColor: theme.chipBg, opacity: pressed ? 0.7 : 1 },
@@ -1238,7 +1256,24 @@ export function HomeScreen() {
           >
             <SearchIcon size={17} color={theme.textPrimary} strokeWidth={2.4} />
             <Text style={[styles.pickButtonText, { color: theme.textPrimary }]}>
-              Choose a city
+              {t('home_choose_city')}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              haptics.light();
+              void useDeviceLocation();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t('ob2_loc_device')}
+            style={({ pressed }) => [
+              styles.pickButton,
+              { backgroundColor: theme.chipBg, opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <LocateFixed size={17} color={theme.textPrimary} strokeWidth={2.4} />
+            <Text style={[styles.pickButtonText, { color: theme.textPrimary }]}>
+              {t('ob2_loc_device')}
             </Text>
           </Pressable>
         </View>
@@ -1264,12 +1299,25 @@ export function HomeScreen() {
         primaryTemp={weather.data?.current.temperature ?? null}
         lastUpdated={weather.data?.fetchedAt ?? null}
         accuracyHistory={providerStatus.history}
+        onOpenDashboard={() => {
+          setSettingsOpen(false);
+          setDashboardOpen(true);
+        }}
+        onRestartSetup={() => {
+          setSettingsOpen(false);
+          onboarding.restart();
+        }}
       />
 
-      <OnboardingSheet
+      <OnboardingFlow
         theme={theme}
         visible={onboarding.done === false}
-        onComplete={onboarding.complete}
+        settings={settings}
+        onUpdate={updateSettings}
+        onFinish={onboarding.complete}
+        onPickLocation={selectLocation}
+        onUseDeviceLocation={useDeviceLocation}
+        locationName={active?.name ?? null}
       />
 
       <DashboardEditor

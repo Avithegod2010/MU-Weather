@@ -731,14 +731,14 @@ export const it: Strings = {
   st_all_hidden: 'Tutte le schede sono nascoste.',
   st_all_hidden_body: 'Apri l’editor del pannello per riattivarne alcune.',
   visibility_hint: 'Distanza di visibilità orizzontale',
-  moon_illum_day: '{n}% illuminata - giorno {d}',
+  moon_illum_day: '{n}% illuminata - giorno {d} di 29,5',
   f_daylight_delta: 'minuti di luce diurna rispetto a ieri',
   year_ago_low: '{date} - min. {t}',
   cal_optin_body: 'Vedi le previsioni dei tuoi prossimi eventi. L’accesso al calendario resta sul dispositivo.',
   cal_no_events: 'Nessun evento nei prossimi 7 giorni.',
   trend_next48: 'Prossime 48 ore',
   trend_wind_to: 'vento da {dir}',
-  cmp_fetching: 'Recupero meteo per {city}',
+  cmp_fetching: 'Caricamento del meteo di {n} città',
   cmp_best_row: 'Miglior valore di ogni riga evidenziato · dati in tempo reale',
   aqi_conc_note: 'Concentrazioni in µg/m³ · letture in tempo reale',
   share_credit: 'MU Weather - dati di Open-Meteo',
@@ -749,5 +749,19 @@ export const it: Strings = {
   home_choose_city: 'Scegli una città',
   geo_search_failed: 'Ricerca della città non riuscita. Controlla la connessione.',
   my_location: 'La mia posizione',
+
+  // ── v1.6.0: personalization + localization ──
+  err_location_denied: 'Il permesso di posizione è disattivato. Scegli invece una città.',
+  err_location_failed: 'Impossibile determinare la tua posizione.',
+
+  // ── v1.6.0: personalization + localization ──
+  uv_advice_sunscreen: 'Si consiglia la crema solare',
+  uv_advice_low: 'Rischio basso',
+
+  // ── v1.6.0: personalization + localization ──
+  widget_open_app: 'Apri l’app una volta per caricare il meteo',
+  widget_choose_city_hint: 'Tieni premuto questo widget e scegli una città',
+  widget_radar_loading: 'Caricamento radar.',
+  widget_no_sun_today: 'Oggi nessun alba o tramonto qui',
 
 };

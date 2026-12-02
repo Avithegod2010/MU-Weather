@@ -1062,14 +1062,14 @@ export const pt: Strings = {
   st_all_hidden: 'Todos os cartões estão ocultos.',
   st_all_hidden_body: 'Abra o editor do painel para voltar a ativar alguns.',
   visibility_hint: 'Distância de visibilidade horizontal',
-  moon_illum_day: '{n}% iluminada - dia {d}',
+  moon_illum_day: '{n}% iluminada - dia {d} de 29,5',
   f_daylight_delta: 'minutos de luz natural face a ontem',
   year_ago_low: '{date} - mín. {t}',
   cal_optin_body: 'Veja a previsão dos seus próximos eventos. O acesso ao calendário fica no seu dispositivo.',
   cal_no_events: 'Sem eventos nos próximos 7 dias.',
   trend_next48: 'Próximas 48 horas',
   trend_wind_to: 'vento de {dir}',
-  cmp_fetching: 'A obter o tempo para {city}',
+  cmp_fetching: 'A carregar o tempo de {n} cidades',
   cmp_best_row: 'Melhor valor de cada linha realçado · dados em tempo real',
   aqi_conc_note: 'Concentrações em µg/m³ · leituras em tempo real',
   share_credit: 'MU Weather - dados da Open-Meteo',
@@ -1080,5 +1080,19 @@ export const pt: Strings = {
   home_choose_city: 'Escolher uma cidade',
   geo_search_failed: 'A pesquisa de cidades falhou. Verifique a sua ligação.',
   my_location: 'A minha localização',
+
+  // ── v1.6.0: personalization + localization ──
+  err_location_denied: 'A permissão de localização está desativada. Escolha uma cidade.',
+  err_location_failed: 'Não foi possível determinar a sua localização.',
+
+  // ── v1.6.0: personalization + localization ──
+  uv_advice_sunscreen: 'Recomenda-se protetor solar',
+  uv_advice_low: 'Risco baixo',
+
+  // ── v1.6.0: personalization + localization ──
+  widget_open_app: 'Abra a app uma vez para carregar o tempo',
+  widget_choose_city_hint: 'Mantenha este widget premido e escolha uma cidade',
+  widget_radar_loading: 'A carregar o radar.',
+  widget_no_sun_today: 'Hoje não há nascer nem pôr do sol aqui',
 
 };
