@@ -134,6 +134,7 @@ import { DashboardEditor } from '../components/DashboardEditor';
 import {
   CHAPTER_TITLE_KEYS,
   HOME_SECTION_DEFS,
+  isCardVisible,
   isSectionAvailable,
   type ChapterId,
   type HomeSectionId,
@@ -460,7 +461,7 @@ export function HomeScreen() {
     () => computeNowcast(weather.data?.minutely ?? []),
     [weather.data],
   );
-  const showSection = (key: string) => !(settings.hiddenTiles ?? []).includes(key);
+  const showSection = (key: string) => isCardVisible(settings.hiddenTiles ?? [], key);
   const highlights = useMemo(
     () => (weather.data ? computeHighlights(weather.data, nowcast) : []),
     [weather.data, nowcast],

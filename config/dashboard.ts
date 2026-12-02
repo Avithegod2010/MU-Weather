@@ -236,8 +236,12 @@ export const DASHBOARD_LABEL_KEYS: Record<string, StringKey> = Object.fromEntrie
 
 /**
  * Sections the build can actually render. A section behind a feature flag the
- * build disabled is dropped from the editor, so nobody can "enable" a card
- * that will never appear.
+ * build disabled is skipped by the home screen, so it can never appear there.
+ *
+ * The editor still lists it: rows are rendered in saved-order order, so dropping
+ * a row here would desynchronise every arrow and drag below it from the index it
+ * acts on. Keeping the row visible is the lesser evil, and no shipped build has
+ * a flag off.
  */
 export function isSectionAvailable(def: HomeSectionDef): boolean {
   return def.feature === undefined || FEATURES[def.feature];

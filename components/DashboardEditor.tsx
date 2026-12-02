@@ -385,21 +385,13 @@ export function DashboardEditor({
 
   // Chapter headings are only a reading aid inside the editor; the home screen
   // derives its own headings from the same order.
-  const chapterBuckets = useMemo(() => {
-    const buckets: { chapter: keyof typeof CHAPTER_TITLE_KEYS; ids: HomeSectionId[] }[] = [];
-    for (const id of state.sectionOrder) {
-      const def = sectionDefs.get(id);
-      if (!def) continue;
-      const last = buckets[buckets.length - 1];
-      if (last && last.chapter === def.chapter) last.ids.push(id);
-      else {
-        const existing = buckets.find((bucket) => bucket.chapter === def.chapter);
-        if (existing) existing.ids.push(id);
-        else buckets.push({ chapter: def.chapter, ids: [id] });
-      }
-    }
-    return buckets;
-  }, [state.sectionOrder, sectionDefs]);
+  //
+  // Rows are rendered in `state.sectionOrder` order, with the chapter name as an
+  // inline separator, so the row a person sees at position N *is* index N of
+  // the saved order. Grouping rows by chapter instead (which the editor used to
+  // do) makes the arrows and the drag act on a different card than the one on
+  // screen whenever the saved order is not chapter-contiguous.
+  const chapterOf = (id: HomeSectionId) => sectionDefs.get(id)?.chapter ?? null;
 
   const allHidden = visibleSectionCount === 0 && state.detailOrder.every((id) => hiddenSet.has(id));
 
@@ -491,14 +483,20 @@ export function DashboardEditor({
           <Text style={[styles.groupLabel, { color: theme.textTertiary }]}>
             {t('dash_sections')}
           </Text>
-          {chapterBuckets.map((bucket) => (
-            <View key={bucket.chapter} style={styles.chapterBlock}>
-              <Text style={[styles.chapterLabel, { color: theme.textTertiary }]}>
-                {t(CHAPTER_TITLE_KEYS[bucket.chapter])}
-              </Text>
-              {bucket.ids.map(renderSectionRow)}
-            </View>
-          ))}
+          {state.sectionOrder.map((id, index) => {
+            const chapter = chapterOf(id);
+            const previousChapter = index === 0 ? null : chapterOf(state.sectionOrder[index - 1]);
+            return (
+              <React.Fragment key={`s-${id}`}>
+                {chapter && chapter !== previousChapter ? (
+                  <Text style={[styles.chapterLabel, { color: theme.textTertiary }]}>
+                    {t(CHAPTER_TITLE_KEYS[chapter])}
+                  </Text>
+                ) : null}
+                {renderSectionRow(id)}
+              </React.Fragment>
+            );
+          })}
 
           <Text style={[styles.groupLabel, { color: theme.textTertiary }]}>
             {t('dash_detail_cards')}
@@ -574,12 +572,12 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 8,
   },
-  chapterBlock: { marginBottom: 4 },
   chapterLabel: {
     fontSize: 11.5,
     fontFamily: F.medium,
     marginBottom: 6,
     marginLeft: 2,
+    marginTop: 6,
   },
   presetRow: {
     flexDirection: 'row',

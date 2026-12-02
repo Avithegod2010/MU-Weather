@@ -57,7 +57,7 @@ import {
 import type { YearAgoState } from '../hooks/useYearAgo';
 import type { PollenInfo , AqiInfo, CurrentConditions, DayPoint, GeoLocation, HourPoint } from '../api/types';
 import { peakCape } from '../utils/storm';
-import { DEFAULT_DETAIL_ORDER } from '../config/dashboard';
+import { DEFAULT_DETAIL_ORDER, isCardVisible } from '../config/dashboard';
 
 const POLLEN_TYPES: { key: keyof PollenInfo; label: string }[] = [
   { key: 'grass', label: 'Grass' },
@@ -102,7 +102,7 @@ export function DetailCards({
   hiddenTiles,
   detailOrder,
 }: DetailCardsProps) {
-  const show = (key: string) => !hiddenTiles || !hiddenTiles.includes(key);
+  const show = (key: string) => isCardVisible(hiddenTiles ?? [], key);
   const uv = today?.uvIndexMax ?? null;
   const uvInfo = uvBand(uv);
   const uvFraction = uv === null ? 0 : Math.min(uv / 11, 1);

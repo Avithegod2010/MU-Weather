@@ -175,6 +175,23 @@ describe('presets', () => {
     const state = applyDashboardPreset('nope');
     expect(state.preset).toBe('custom');
   });
+
+  it('produces orders that are NOT chapter-contiguous, so the editor must not regroup rows', () => {
+    // Regression guard: the editor used to group rows by chapter while moving
+    // them by flat index, so the arrows acted on a different card than the one
+    // on screen. A non-contiguous order is exactly what exposes that.
+    const state = applyDashboardPreset('balanced');
+    const chapters = state.sectionOrder.map(
+      (id) => HOME_SECTION_DEFS.find((def) => def.id === id)?.chapter,
+    );
+    const runs: string[] = [];
+    for (const chapter of chapters) {
+      if (!chapter) continue;
+      if (runs[runs.length - 1] !== chapter) runs.push(chapter);
+    }
+    const distinct = new Set(runs);
+    expect(runs.length).toBeGreaterThan(distinct.size);
+  });
 });
 
 describe('composeDashboard (setup flow)', () => {

@@ -243,13 +243,30 @@ export function useSettings() {
   }, []);
 
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
-    setSettings((previous) => ({
-      ...previous,
-      ...patch,
-      ...(patch.outdoorPreferences === undefined
-        ? {}
-        : { outdoorPreferences: normalizeOutdoorPreferences(patch.outdoorPreferences) }),
-    }));
+    setSettings((previous) => {
+      const next: AppSettings = {
+        ...previous,
+        ...patch,
+        ...(patch.outdoorPreferences === undefined
+          ? {}
+          : { outdoorPreferences: normalizeOutdoorPreferences(patch.outdoorPreferences) }),
+      };
+      // Normalize the dashboard fields on every write, not only on load. A
+      // restored backup or a hand-edited value can otherwise reintroduce a
+      // hideable severe-weather warning (v1.5.0 let users hide it) or an order
+      // list full of junk for the rest of the session - the load-time
+      // normalization would only repair it on the next launch.
+      if (patch.sectionOrder !== undefined) {
+        next.sectionOrder = normalizeSectionOrder(patch.sectionOrder);
+      }
+      if (patch.detailOrder !== undefined) {
+        next.detailOrder = normalizeDetailOrder(patch.detailOrder);
+      }
+      if (patch.hiddenTiles !== undefined) {
+        next.hiddenTiles = normalizeHidden(patch.hiddenTiles);
+      }
+      return next;
+    });
   }, []);
 
   useEffect(() => {

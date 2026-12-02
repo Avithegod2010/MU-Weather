@@ -24,6 +24,7 @@ import {
   DASHBOARD_INTERESTS,
   DASHBOARD_PRESETS,
   isAlwaysVisible,
+  matchDashboardPreset,
   type DashboardPresetId,
   type HomeSectionId,
 } from '../config/dashboard';
@@ -94,7 +95,6 @@ export function OnboardingFlow({
     () => new Set(INTERESTS.map((item) => item.key)),
   );
   const [preset, setPreset] = useState<DashboardPresetId>('advanced');
-  const [unitPreset, setUnitPreset] = useState('metric');
   const [deviceBusy, setDeviceBusy] = useState(false);
   const [locationProblem, setLocationProblem] = useState<'denied' | 'failed' | null>(null);
   const [notifBusy, setNotifBusy] = useState(false);
@@ -140,7 +140,6 @@ export function OnboardingFlow({
 
   const chooseUnits = (entry: (typeof UNIT_PRESETS)[number]) => {
     haptics.select();
-    setUnitPreset(entry.key);
     onUpdate(entry.patch);
   };
 
@@ -205,12 +204,39 @@ export function OnboardingFlow({
    * The dashboard is written once, on the way out of the flow, so the preview
    * cannot disagree with what the home screen would show mid-edit.
    */
+  /**
+   * Which unit preset the settings currently match. Derived rather than stored:
+   * re-running setup on a US install used to preview "Metric" because the local
+   * state started at 'metric' and nothing updated it until a tap.
+   */
+  const unitPreset = UNIT_PRESETS.find(
+    (entry) =>
+      entry.patch.tempUnit === settings.tempUnit &&
+      entry.patch.windUnit === settings.windUnit &&
+      entry.patch.pressureUnit === settings.pressureUnit &&
+      entry.patch.precipUnit === settings.precipUnit,
+  )?.key;
+
+  const unitSummary =
+    (unitPreset && t(UNIT_PRESETS.find((entry) => entry.key === unitPreset)!.labelKey)) ||
+    `${settings.tempUnit === 'celsius' ? '°C' : '°F'} · ${
+      settings.windUnit === 'kmh' ? 'km/h' : 'mph'
+    }`;
+
   const commitDashboard = () => {
     onUpdate({
       sectionOrder: dashboard.sectionOrder,
       detailOrder: dashboard.detailOrder,
       hiddenTiles: dashboard.hidden,
-      dashboardPreset: preset,
+      // Store the value the app will derive on the next launch, not the preset
+      // the flow started from: choosing interests changes the layout, so the
+      // two would disagree and the editor chip would say "Custom" only after a
+      // restart.
+      dashboardPreset: matchDashboardPreset({
+        sectionOrder: dashboard.sectionOrder,
+        detailOrder: dashboard.detailOrder,
+        hidden: dashboard.hidden,
+      }),
     });
   };
 
@@ -581,7 +607,7 @@ export function OnboardingFlow({
                       'dash_preset_advanced',
                   ),
                 },
-                { label: t('ob2_preview_units'), value: t(UNIT_PRESETS.find((e) => e.key === unitPreset)?.labelKey ?? 'preset_metric') },
+                { label: t('ob2_preview_units'), value: unitSummary },
                 {
                   label: t('dash_sections'),
                   value: t('ob2_preview_cards').replace(
