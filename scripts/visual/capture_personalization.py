@@ -74,8 +74,10 @@ def main() -> int:
 
         # ── 2. configured install: home + dashboard editor ──
         context = browser.new_context(viewport={'width': args.width, 'height': args.height})
+        # Default section order on purpose: it is chapter-contiguous, which is
+        # what most people see and what the editor should be shown rendering.
         settings = {'skyMotion': True, 'themeMode': 'dark', 'colorTheme': 'default',
-                    'language': 'en', 'sectionOrder': ['highlights', 'nowcast', 'daily']}
+                    'language': 'en'}
         seed_configured = (
             "try { localStorage.setItem(%r, %r); localStorage.setItem(%r, %r); "
             "localStorage.setItem(%r, '1'); } catch (e) {}"
