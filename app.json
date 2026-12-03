@@ -2,7 +2,7 @@
   "expo": {
     "name": "MU Weather",
     "slug": "mu-weather",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.avithegod.muweather",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -25,7 +25,8 @@
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.READ_CALENDAR",
-        "android.permission.WRITE_CALENDAR"
+        "android.permission.WRITE_CALENDAR",
+        "android.permission.REQUEST_INSTALL_PACKAGES"
       ]
     },
     "web": {
@@ -140,9 +141,9 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "ebb3fb8d-935d-4c6e-9a04-ce2e1d92b0bf"
+        "projectId": "423a57f0-6df1-4b61-959e-2a7ed9513113"
       }
     },
-    "owner": "avithegoats-team"
+    "owner": "avithegod-team"
   }
 }

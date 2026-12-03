@@ -57,6 +57,7 @@ import {
 import type { YearAgoState } from '../hooks/useYearAgo';
 import type { PollenInfo , AqiInfo, CurrentConditions, DayPoint, GeoLocation, HourPoint } from '../api/types';
 import { peakCape } from '../utils/storm';
+import { DEFAULT_DETAIL_ORDER, isCardVisible } from '../config/dashboard';
 
 const POLLEN_TYPES: { key: keyof PollenInfo; label: string }[] = [
   { key: 'grass', label: 'Grass' },
@@ -81,6 +82,8 @@ interface DetailCardsProps {
   hourlyAll?: HourPoint[];
   elevation?: number | null;
   hiddenTiles?: readonly string[];
+  /** Saved order of the detail cards; unknown ids fall back to the default. */
+  detailOrder?: readonly string[];
 }
 
 export function DetailCards({
@@ -97,8 +100,9 @@ export function DetailCards({
   hourlyAll,
   elevation,
   hiddenTiles,
+  detailOrder,
 }: DetailCardsProps) {
-  const show = (key: string) => !hiddenTiles || !hiddenTiles.includes(key);
+  const show = (key: string) => isCardVisible(hiddenTiles ?? [], key);
   const uv = today?.uvIndexMax ?? null;
   const uvInfo = uvBand(uv);
   const uvFraction = uv === null ? 0 : Math.min(uv / 11, 1);
@@ -168,358 +172,370 @@ export function DetailCards({
   const yearAgoDelta =
     yearAgo.info && today ? Math.round(yearAgo.info.tMax - today.tMax) : null;
 
-  return (
-    <View style={styles.grid}>
-      {show('wind') && (<Card revealDelay={0} theme={theme} title={t('card_wind')} icon={Wind} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('wind') : undefined}>
-        <WindCompass
-          theme={theme}
-          speed={current.windSpeed}
-          gusts={current.windGusts}
-          direction={current.windDirection}
-        />
-        {beaufortText(current.windSpeed) ? (
-          <Text style={[styles.caption, { color: theme.textTertiary }]} numberOfLines={1}>
-            {beaufortText(current.windSpeed)}
-          </Text>
-        ) : null}
-      </Card>)}
+  // v1.6.0: the grid renders in the user's saved order. Storm distance and
+  // the barometer stay last because the dashboard editor does not list them.
+  const cards: Record<string, React.ReactNode> = {
+    wind: show('wind') ? (<Card revealDelay={0} theme={theme} title={t('card_wind')} icon={Wind} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('wind') : undefined}>
+      <WindCompass
+        theme={theme}
+        speed={current.windSpeed}
+        gusts={current.windGusts}
+        direction={current.windDirection}
+      />
+      {beaufortText(current.windSpeed) ? (
+        <Text style={[styles.caption, { color: theme.textTertiary }]} numberOfLines={1}>
+          {beaufortText(current.windSpeed)}
+        </Text>
+      ) : null}
+    </Card>) : null,
 
-      {show('aqi') && (<Card revealDelay={60} theme={theme} title={t('card_aqi')} icon={Gauge} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('aqi') : undefined}>
-        <AqiGauge
-          theme={theme}
-          scale={aqiScale ?? 'us'}
-          usAqi={aqi?.usAqi ?? null}
-          euAqi={aqi?.euAqi ?? null}
-          pm2_5={aqi?.pm2_5 ?? null}
-          pm10={aqi?.pm10 ?? null}
-          ozone={aqi?.ozone ?? null}
-          no2={aqi?.no2 ?? null}
-          so2={aqi?.so2 ?? null}
-        />
-      </Card>)}
+    aqi: show('aqi') ? (<Card revealDelay={60} theme={theme} title={t('card_aqi')} icon={Gauge} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('aqi') : undefined}>
+      <AqiGauge
+        theme={theme}
+        scale={aqiScale ?? 'us'}
+        usAqi={aqi?.usAqi ?? null}
+        euAqi={aqi?.euAqi ?? null}
+        pm2_5={aqi?.pm2_5 ?? null}
+        pm10={aqi?.pm10 ?? null}
+        ozone={aqi?.ozone ?? null}
+        no2={aqi?.no2 ?? null}
+        so2={aqi?.so2 ?? null}
+      />
+    </Card>) : null,
 
-      {show('uv') && (<Card revealDelay={120} theme={theme} title={t('card_uv')} icon={Sun} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('uv') : undefined}>
+    uv: show('uv') ? (<Card revealDelay={120} theme={theme} title={t('card_uv')} icon={Sun} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('uv') : undefined}>
+      <View style={styles.stack}>
+        <Text style={[styles.bigValue, { color: theme.textPrimary }]}>
+          {uv === null ? '--' : Math.round(uv)}
+        </Text>
+        <Text style={[styles.bandLabel, { color: uvInfo ? uvInfo.color : theme.textTertiary }]}>
+          {uvInfo ? uvInfo.label : t('unavailable')}
+        </Text>
+        <View style={[styles.uvTrack, { backgroundColor: theme.trackColor }]}>
+          <View
+            style={[
+              styles.uvFill,
+              {
+                width: `${uvFraction * 100}%`,
+                backgroundColor: uvInfo ? uvInfo.color : theme.trackColor,
+              },
+            ]}
+          />
+        </View>
+        <Text style={[styles.caption, { color: theme.textTertiary }]}>
+          {t('max_today')} · {uv !== null && uv >= 6 ? t('uv_advice_sunscreen') : t('uv_advice_low')}
+        </Text>
+      </View>
+    </Card>) : null,
+
+    humidity: show('humidity') ? (<Card revealDelay={180} theme={theme} title={t('card_humidity')} icon={Droplets} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('humidity') : undefined}>
+      <View style={styles.stack}>
+        <Text style={[styles.bigValue, { color: theme.textPrimary }]}>
+          {Math.round(current.humidity)}%
+        </Text>
+        <Text style={[styles.bandLabel, { color: theme.textSecondary }]}>
+          {humidityComfort(current.humidity)}
+        </Text>
+        <View style={[styles.uvTrack, { backgroundColor: theme.trackColor }]}>
+          <View
+            style={[
+              styles.uvFill,
+              {
+                width: `${Math.min(current.humidity, 100)}%`,
+                backgroundColor: '#8ED0F5',
+              },
+            ]}
+          />
+        </View>
+        <Text style={[styles.caption, { color: theme.textTertiary }]}>
+          {t('dew_point')}{' '}
+          {current.dewPoint !== null ? `${Math.round(current.dewPoint)}°` : '--'} ·{' '}
+          {current.dewPoint !== null
+            ? dewPointComfort(current.temperature, current.dewPoint)
+            : 'n/a'}
+        </Text>
+      </View>
+    </Card>) : null,
+
+    visibility: show('visibility') ? (<Card revealDelay={240} theme={theme} title={t('card_visibility')} icon={Eye} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('visibility') : undefined}>
+      <View style={styles.stack}>
+        <Text style={[styles.bigValue, { color: theme.textPrimary }]}>
+          {formatVisibility(current.visibility)}
+        </Text>
+        <Text style={[styles.bandLabel, { color: theme.textSecondary }]}>
+          {current.visibility === null
+            ? t('no_data')
+            : current.visibility >= 20000
+              ? t('vis_crystal')
+              : current.visibility >= 10000
+              ? t('vis_clear')
+                : current.visibility >= 4000
+              ? t('vis_haze')
+                  : t('vis_poor')}
+        </Text>
+        <Text style={[styles.caption, { color: theme.textTertiary }]}>
+          {t('visibility_hint')}
+        </Text>
+      </View>
+    </Card>) : null,
+
+    pressure: show('pressure') ? (<Card revealDelay={300} theme={theme} title={t('card_pressure')} icon={Gauge} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('pressure') : undefined}>
+      <View style={styles.stack}>
+        <Text style={[styles.bigValue, { color: theme.textPrimary }]} numberOfLines={1}>
+          {formatPressureValue(current.pressure)}
+          <Text style={[styles.unitText, { color: theme.textSecondary }]}> {pressureUnitLabel()}</Text>
+        </Text>
+        <Text style={[styles.bandLabel, { color: theme.textSecondary }]}>{trend}</Text>
+        <Text style={[styles.caption, { color: theme.textTertiary }]}>
+          {trend === 'Falling'
+            ? 'Weather may worsen soon'
+            : trend === 'Rising'
+              ? 'Conditions settling down'
+              : 'Sea-level adjusted · 3h change'}
+        </Text>
+      </View>
+    </Card>) : null,
+
+    precipitation: show('precipitation') ? (<Card revealDelay={360} theme={theme} title={t('card_precipitation')} icon={Umbrella} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('precipitation') : undefined}>
+      <View style={styles.stack}>
+        <Text style={[styles.bigValue, { color: theme.textPrimary }]}>
+          {formatPrecipValue(current.precipitation)}
+          <Text style={[styles.unitText, { color: theme.textSecondary }]}> {precipUnitLabel()}</Text>
+        </Text>
+        <Text style={[styles.bandLabel, { color: theme.textSecondary }]}>
+          {current.precipitation > 0 ? 'Falling right now' : 'None right now'}
+        </Text>
+        <Text style={[styles.caption, { color: theme.textTertiary }]}>
+          {today ? `${Math.round(today.precipProbabilityMax)}% chance of rain today` : 'Live accumulation'}
+        </Text>
+      </View>
+    </Card>) : null,
+
+    rainToday: show('rainToday') ? (<Card revealDelay={390} theme={theme} title={t('card_rain_today')} icon={Umbrella} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('precipitation') : undefined}>
+      <View style={styles.visualRow}>
         <View style={styles.stack}>
           <Text style={[styles.bigValue, { color: theme.textPrimary }]}>
-            {uv === null ? '--' : Math.round(uv)}
-          </Text>
-          <Text style={[styles.bandLabel, { color: uvInfo ? uvInfo.color : theme.textTertiary }]}>
-            {uvInfo ? uvInfo.label : t('unavailable')}
-          </Text>
-          <View style={[styles.uvTrack, { backgroundColor: theme.trackColor }]}>
-            <View
-              style={[
-                styles.uvFill,
-                {
-                  width: `${uvFraction * 100}%`,
-                  backgroundColor: uvInfo ? uvInfo.color : theme.trackColor,
-                },
-              ]}
-            />
-          </View>
-          <Text style={[styles.caption, { color: theme.textTertiary }]}>
-            {t('max_today')} · {uv !== null && uv >= 6 ? 'Sunscreen advised' : 'Low concern'}
-          </Text>
-        </View>
-      </Card>)}
-
-      {show('humidity') && (<Card revealDelay={180} theme={theme} title={t('card_humidity')} icon={Droplets} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('humidity') : undefined}>
-        <View style={styles.stack}>
-          <Text style={[styles.bigValue, { color: theme.textPrimary }]}>
-            {Math.round(current.humidity)}%
-          </Text>
-          <Text style={[styles.bandLabel, { color: theme.textSecondary }]}>
-            {humidityComfort(current.humidity)}
-          </Text>
-          <View style={[styles.uvTrack, { backgroundColor: theme.trackColor }]}>
-            <View
-              style={[
-                styles.uvFill,
-                {
-                  width: `${Math.min(current.humidity, 100)}%`,
-                  backgroundColor: '#8ED0F5',
-                },
-              ]}
-            />
-          </View>
-          <Text style={[styles.caption, { color: theme.textTertiary }]}>
-            Dew point{' '}
-            {current.dewPoint !== null ? `${Math.round(current.dewPoint)}°` : '--'} ·{' '}
-            {current.dewPoint !== null
-              ? dewPointComfort(current.temperature, current.dewPoint)
-              : 'n/a'}
-          </Text>
-        </View>
-      </Card>)}
-
-      {show('visibility') && (<Card revealDelay={240} theme={theme} title={t('card_visibility')} icon={Eye} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('visibility') : undefined}>
-        <View style={styles.stack}>
-          <Text style={[styles.bigValue, { color: theme.textPrimary }]}>
-            {formatVisibility(current.visibility)}
-          </Text>
-          <Text style={[styles.bandLabel, { color: theme.textSecondary }]}>
-            {current.visibility === null
-              ? t('no_data')
-              : current.visibility >= 20000
-                ? t('vis_crystal')
-                : current.visibility >= 10000
-                ? t('vis_clear')
-                  : current.visibility >= 4000
-                ? t('vis_haze')
-                    : t('vis_poor')}
-          </Text>
-          <Text style={[styles.caption, { color: theme.textTertiary }]}>
-            Horizontal sight distance
-          </Text>
-        </View>
-      </Card>)}
-
-      {show('pressure') && (<Card revealDelay={300} theme={theme} title={t('card_pressure')} icon={Gauge} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('pressure') : undefined}>
-        <View style={styles.stack}>
-          <Text style={[styles.bigValue, { color: theme.textPrimary }]} numberOfLines={1}>
-            {formatPressureValue(current.pressure)}
-            <Text style={[styles.unitText, { color: theme.textSecondary }]}> {pressureUnitLabel()}</Text>
-          </Text>
-          <Text style={[styles.bandLabel, { color: theme.textSecondary }]}>{trend}</Text>
-          <Text style={[styles.caption, { color: theme.textTertiary }]}>
-            {trend === 'Falling'
-              ? 'Weather may worsen soon'
-              : trend === 'Rising'
-                ? 'Conditions settling down'
-                : 'Sea-level adjusted · 3h change'}
-          </Text>
-        </View>
-      </Card>)}
-
-      {show('precipitation') && (<Card revealDelay={360} theme={theme} title={t('card_precipitation')} icon={Umbrella} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('precipitation') : undefined}>
-        <View style={styles.stack}>
-          <Text style={[styles.bigValue, { color: theme.textPrimary }]}>
-            {formatPrecipValue(current.precipitation)}
+            {formatPrecipValue(today?.precipSum ?? 0)}
             <Text style={[styles.unitText, { color: theme.textSecondary }]}> {precipUnitLabel()}</Text>
           </Text>
           <Text style={[styles.bandLabel, { color: theme.textSecondary }]}>
-            {current.precipitation > 0 ? 'Falling right now' : 'None right now'}
+            {t('total_rain_today')}
           </Text>
           <Text style={[styles.caption, { color: theme.textTertiary }]}>
-            {today ? `${Math.round(today.precipProbabilityMax)}% chance of rain today` : 'Live accumulation'}
+            {today && today.precipSum >= 10
+              ? 'A very wet day'
+              : today && today.precipSum >= 2
+                ? 'Keep an umbrella handy'
+                : 'Little to no rain expected'}
           </Text>
         </View>
-      </Card>)}
+        {/* Gauge scale stays in mm (fills at 10 mm) in every unit. */}
+        <RainGauge fraction={(today?.precipSum ?? 0) / 10} />
+      </View>
+    </Card>) : null,
 
-      {show('rainToday') && (<Card revealDelay={390} theme={theme} title={t('card_rain_today')} icon={Umbrella} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('precipitation') : undefined}>
-        <View style={styles.visualRow}>
-          <View style={styles.stack}>
-            <Text style={[styles.bigValue, { color: theme.textPrimary }]}>
-              {formatPrecipValue(today?.precipSum ?? 0)}
-              <Text style={[styles.unitText, { color: theme.textSecondary }]}> {precipUnitLabel()}</Text>
-            </Text>
-            <Text style={[styles.bandLabel, { color: theme.textSecondary }]}>
-              {t('total_rain_today')}
-            </Text>
-            <Text style={[styles.caption, { color: theme.textTertiary }]}>
-              {today && today.precipSum >= 10
-                ? 'A very wet day'
-                : today && today.precipSum >= 2
-                  ? 'Keep an umbrella handy'
-                  : 'Little to no rain expected'}
-            </Text>
-          </View>
-          {/* Gauge scale stays in mm (fills at 10 mm) in every unit. */}
-          <RainGauge fraction={(today?.precipSum ?? 0) / 10} />
-        </View>
-      </Card>)}
-
-      {show('moon') && (<Card revealDelay={420} theme={theme} title={t('card_moon')} icon={MoonIcon} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('moon') : undefined}>
-        <View style={styles.visualRow}>
-          <View style={styles.stack}>
-            <Text style={[styles.moonPhaseText, { color: theme.textPrimary }]}>
-              {moon.phaseName}
-            </Text>
-            <Text style={[styles.bandLabel, { color: theme.textSecondary }]}>
-              {milestone.kind === 'full'
-                ? t('full_moon_in_days').replace('{n}', String(milestone.days))
-                : t('new_moon_in_days').replace('{n}', String(milestone.days))}
-            </Text>
-            <Text style={[styles.caption, { color: theme.textTertiary }]}>
-              {moon.illumination}% illuminated · Day {Math.round(moon.ageDays)} of 29.5
-            </Text>
-          </View>
-          <MoonPhaseVisual fraction={moon.illumination / 100} waxing={moon.ageDays < 14.77} />
-        </View>
-      </Card>)}
-
-      {show('health') && (
-        <HealthCard
-          theme={theme}
-          current={current}
-          usAqi={aqi?.usAqi ?? null}
-          style={styles.half}
-          revealDelay={450}
-        />
-      )}
-
-      <Card revealDelay={480} theme={theme} title={t('card_sun')} style={styles.full}>
-        <SunArc
-          theme={theme}
-          sunrise={today?.sunrise ?? ''}
-          sunset={today?.sunset ?? ''}
-          utcOffsetSeconds={utcOffsetSeconds}
-        />
-        <View style={styles.sunExtras}>
-          <View style={styles.sunExtraRow}>
-            <Text style={[styles.sunExtraLabel, { color: theme.textTertiary }]}>{t('sun_golden')}</Text>
-            <Text style={[styles.sunExtraValue, { color: theme.textSecondary }]}>
-              {sunExtras.hours.goldenMorning
-                ? `${formatDateClock(sunExtras.hours.goldenMorning.start)} – ${formatDateClock(sunExtras.hours.goldenMorning.end)}`
-                : '--'}
-              {'  ·  '}
-              {sunExtras.hours.goldenEvening
-                ? `${formatDateClock(sunExtras.hours.goldenEvening.start)} – ${formatDateClock(sunExtras.hours.goldenEvening.end)}`
-                : '--'}
-            </Text>
-          </View>
-          <View style={styles.sunExtraRow}>
-            <Text style={[styles.sunExtraLabel, { color: theme.textTertiary }]}>{t('sun_blue')}</Text>
-            <Text style={[styles.sunExtraValue, { color: theme.textSecondary }]}>
-              {sunExtras.hours.blueMorning
-                ? `${formatDateClock(sunExtras.hours.blueMorning.start)} – ${formatDateClock(sunExtras.hours.blueMorning.end)}`
-                : '--'}
-              {'  ·  '}
-              {sunExtras.hours.blueEvening
-                ? `${formatDateClock(sunExtras.hours.blueEvening.start)} – ${formatDateClock(sunExtras.hours.blueEvening.end)}`
-                : '--'}
-            </Text>
-          </View>
-          {sunExtras.delta !== null ? (
-            <Text style={[styles.daylightDelta, { color: theme.textTertiary }]}>
-              {sunExtras.delta >= 0
-                ? `+${sunExtras.delta}`
-                : `${sunExtras.delta}`}{' '}
-              minutes of daylight vs yesterday
-            </Text>
-          ) : null}
-        </View>
-      </Card>
-
-      <Card revealDelay={540} theme={theme} title={t('card_yearago')} icon={CalendarDays} style={styles.half}>
+    moon: show('moon') ? (<Card revealDelay={420} theme={theme} title={t('card_moon')} icon={MoonIcon} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('moon') : undefined}>
+      <View style={styles.visualRow}>
         <View style={styles.stack}>
-          {yearAgo.status === 'ok' && yearAgo.info ? (
-            <>
-              <View style={styles.yearAgoRow}>
-                <WeatherIcon code={yearAgo.info.weatherCode} isDay size={26} themeColor={theme.textPrimary} />
-                <Text style={[styles.bigValue, { color: theme.textPrimary, fontSize: 30 }]}>
-                  {Math.round(yearAgo.info.tMax)}°
-                </Text>
-              </View>
-              <Text style={[styles.bandLabel, { color: theme.textSecondary }]}>
-                {yearAgoDateLabel} · low {Math.round(yearAgo.info.tMin)}°
-              </Text>
-              {yearAgoDelta !== null ? (
-                <Text
-                  style={[
-                    styles.caption,
-                    { color: yearAgoDelta > 1 ? '#F0964E' : yearAgoDelta < -1 ? '#7CC4F0' : theme.textTertiary },
-                  ]}
-                >
-                  {yearAgoDelta > 0
-                    ? `${yearAgoDelta}° warmer than today`
-                    : yearAgoDelta < 0
-                      ? `${Math.abs(yearAgoDelta)}° cooler than today`
-                      : 'Same high as today'}
-                </Text>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <Text style={[styles.bigValue, { color: theme.textTertiary }]}>--</Text>
-              <Text style={[styles.caption, { color: theme.textTertiary }]}>
-                {yearAgo.status === 'error'
-                  ? 'Historical data unavailable'
-                  : t('detail_loading')}
-              </Text>
-            </>
-          )}
+          <Text style={[styles.moonPhaseText, { color: theme.textPrimary }]}>
+            {moon.phaseName}
+          </Text>
+          <Text style={[styles.bandLabel, { color: theme.textSecondary }]}>
+            {milestone.kind === 'full'
+              ? t('full_moon_in_days').replace('{n}', String(milestone.days))
+              : t('new_moon_in_days').replace('{n}', String(milestone.days))}
+          </Text>
+          <Text style={[styles.caption, { color: theme.textTertiary }]}>
+            {t('moon_illum_day')
+              .replace('{n}', String(moon.illumination))
+              .replace('{d}', String(Math.round(moon.ageDays)))}
+          </Text>
         </View>
-      </Card>
+        <MoonPhaseVisual fraction={moon.illumination / 100} waxing={moon.ageDays < 14.77} />
+      </View>
+    </Card>) : null,
 
-      {show('pollen') && aqi?.pollen ? (
-        <Card revealDelay={600} theme={theme} title={t('card_pollen')} icon={Flower2} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('pollen') : undefined}>
-          <View style={styles.stack}>
-            {POLLEN_TYPES.map((type) => {
-              const value = aqi.pollen?.[type.key];
-              if (value === null || value === undefined) return null;
-              const level = pollenLevel(value);
-              return (
-                <View key={type.key} style={styles.pollenRow}>
-                  <Text style={[styles.pollenName, { color: theme.textSecondary }]}>{type.label}</Text>
-                  <View style={[styles.pollenTrack, { backgroundColor: theme.trackColor }]}>
-                    <View
-                      style={[
-                        styles.pollenFill,
-                        {
-                          width: `${Math.min((value / 100) * 100, 100)}%`,
-                          backgroundColor: level.color,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <Text style={[styles.pollenValue, { color: theme.textPrimary }]}>
-                    {Math.round(value)}
-                  </Text>
-                </View>
-              );
-            })}
-            <Text style={[styles.caption, { color: theme.textTertiary }]}>
-              {t('card_pollen_sub')}
+    health: show('health') ? (
+      <HealthCard
+        theme={theme}
+        current={current}
+        usAqi={aqi?.usAqi ?? null}
+        style={styles.half}
+        revealDelay={450}
+      />
+    ) : null,
+
+    sun: show('sun') ? (<Card revealDelay={480} theme={theme} title={t('card_sun')} style={styles.full}>
+      <SunArc
+        theme={theme}
+        sunrise={today?.sunrise ?? ''}
+        sunset={today?.sunset ?? ''}
+        utcOffsetSeconds={utcOffsetSeconds}
+      />
+      <View style={styles.sunExtras}>
+        <View style={styles.sunExtraRow}>
+          <Text style={[styles.sunExtraLabel, { color: theme.textTertiary }]}>{t('sun_golden')}</Text>
+          <Text style={[styles.sunExtraValue, { color: theme.textSecondary }]}>
+            {sunExtras.hours.goldenMorning
+              ? `${formatDateClock(sunExtras.hours.goldenMorning.start)} – ${formatDateClock(sunExtras.hours.goldenMorning.end)}`
+              : '--'}
+            {'  ·  '}
+            {sunExtras.hours.goldenEvening
+              ? `${formatDateClock(sunExtras.hours.goldenEvening.start)} – ${formatDateClock(sunExtras.hours.goldenEvening.end)}`
+              : '--'}
+          </Text>
+        </View>
+        <View style={styles.sunExtraRow}>
+          <Text style={[styles.sunExtraLabel, { color: theme.textTertiary }]}>{t('sun_blue')}</Text>
+          <Text style={[styles.sunExtraValue, { color: theme.textSecondary }]}>
+            {sunExtras.hours.blueMorning
+              ? `${formatDateClock(sunExtras.hours.blueMorning.start)} – ${formatDateClock(sunExtras.hours.blueMorning.end)}`
+              : '--'}
+            {'  ·  '}
+            {sunExtras.hours.blueEvening
+              ? `${formatDateClock(sunExtras.hours.blueEvening.start)} – ${formatDateClock(sunExtras.hours.blueEvening.end)}`
+              : '--'}
+          </Text>
+        </View>
+        {sunExtras.delta !== null ? (
+          <Text style={[styles.daylightDelta, { color: theme.textTertiary }]}>
+            {sunExtras.delta >= 0
+              ? `+${sunExtras.delta}`
+              : `${sunExtras.delta}`}{' '}
+            {t('f_daylight_delta')}
+          </Text>
+        ) : null}
+      </View>
+    </Card>) : null,
+
+    yearAgo: show('yearAgo') ? (<Card revealDelay={540} theme={theme} title={t('card_yearago')} icon={CalendarDays} style={styles.half}>
+      <View style={styles.stack}>
+        {yearAgo.status === 'ok' && yearAgo.info ? (
+          <>
+            <View style={styles.yearAgoRow}>
+              <WeatherIcon code={yearAgo.info.weatherCode} isDay size={26} themeColor={theme.textPrimary} />
+              <Text style={[styles.bigValue, { color: theme.textPrimary, fontSize: 30 }]}>
+                {Math.round(yearAgo.info.tMax)}°
+              </Text>
+            </View>
+            <Text style={[styles.bandLabel, { color: theme.textSecondary }]}>
+              {t('year_ago_low')
+                .replace('{date}', yearAgoDateLabel)
+                .replace('{t}', formatTemp(yearAgo.info.tMin))}
             </Text>
-          </View>
-        </Card>
-      ) : null}
-
-      {show('snow') && snow ? (
-        <Card revealDelay={630} theme={theme} title={t('card_snow')} icon={Snowflake} style={styles.half}>
-          <View
-            style={styles.stack}
-            accessible={true}
-            accessibilityRole="text"
-            accessibilityLabel={snowA11yLabel}
-          >
-            {snowRows.map((row) => (
-              <View key={row.label} style={styles.snowRow}>
-                <Text style={[styles.snowLabel, { color: theme.textSecondary }]} numberOfLines={1}>
-                  {row.label}
-                </Text>
-                <Text style={[styles.snowValue, { color: theme.textPrimary }]}>{row.value}</Text>
-              </View>
-            ))}
-            {snowAbove ? (
-              <Text style={[styles.caption, { color: theme.textTertiary }]}>{snowAbove}</Text>
+            {yearAgoDelta !== null ? (
+              <Text
+                style={[
+                  styles.caption,
+                  { color: yearAgoDelta > 1 ? '#F0964E' : yearAgoDelta < -1 ? '#7CC4F0' : theme.textTertiary },
+                ]}
+              >
+                {yearAgoDelta > 0
+                  ? `${yearAgoDelta}° warmer than today`
+                  : yearAgoDelta < 0
+                    ? `${Math.abs(yearAgoDelta)}° cooler than today`
+                    : 'Same high as today'}
+              </Text>
             ) : null}
+          </>
+        ) : (
+          <>
+            <Text style={[styles.bigValue, { color: theme.textTertiary }]}>--</Text>
             <Text style={[styles.caption, { color: theme.textTertiary }]}>
-              {t('card_snow_sub')}
+              {yearAgo.status === 'error'
+                ? 'Historical data unavailable'
+                : t('detail_loading')}
             </Text>
-          </View>
-        </Card>
-      ) : null}
+          </>
+        )}
+      </View>
+    </Card>) : null,
 
-      {show('graphs') && (<Card revealDelay={660} theme={theme} title={t('card_graphs')} icon={TrendingUp} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('graphs') : undefined}>
+    pollen: show('pollen') && aqi?.pollen ? (
+      <Card revealDelay={600} theme={theme} title={t('card_pollen')} icon={Flower2} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('pollen') : undefined}>
         <View style={styles.stack}>
-          <Text style={[styles.bigValue, { color: theme.textPrimary }]} numberOfLines={1}>
-            {formatTemp(current.temperature)}
+          {POLLEN_TYPES.map((type) => {
+            const value = aqi.pollen?.[type.key];
+            if (value === null || value === undefined) return null;
+            const level = pollenLevel(value);
+            return (
+              <View key={type.key} style={styles.pollenRow}>
+                <Text style={[styles.pollenName, { color: theme.textSecondary }]}>{type.label}</Text>
+                <View style={[styles.pollenTrack, { backgroundColor: theme.trackColor }]}>
+                  <View
+                    style={[
+                      styles.pollenFill,
+                      {
+                        width: `${Math.min((value / 100) * 100, 100)}%`,
+                        backgroundColor: level.color,
+                      },
+                    ]}
+                  />
+                </View>
+                <Text style={[styles.pollenValue, { color: theme.textPrimary }]}>
+                  {Math.round(value)}
+                </Text>
+              </View>
+            );
+          })}
+          <Text style={[styles.caption, { color: theme.textTertiary }]}>
+            {t('card_pollen_sub')}
           </Text>
-          <Text style={[styles.caption, { color: theme.textTertiary }]}>{t('gx_card_caption')}</Text>
         </View>
-      </Card>)}
+      </Card>
+    ) : null,
 
-      {show('sunTwilight') && (
-        <SunTwilightCard
-          theme={theme}
-          latitude={location.latitude}
-          longitude={location.longitude}
-          style={styles.half}
-          revealDelay={690}
-        />
-      )}
+    snow: show('snow') && snow ? (
+      <Card revealDelay={630} theme={theme} title={t('card_snow')} icon={Snowflake} style={styles.half}>
+        <View
+          style={styles.stack}
+          accessible={true}
+          accessibilityRole="text"
+          accessibilityLabel={snowA11yLabel}
+        >
+          {snowRows.map((row) => (
+            <View key={row.label} style={styles.snowRow}>
+              <Text style={[styles.snowLabel, { color: theme.textSecondary }]} numberOfLines={1}>
+                {row.label}
+              </Text>
+              <Text style={[styles.snowValue, { color: theme.textPrimary }]}>{row.value}</Text>
+            </View>
+          ))}
+          {snowAbove ? (
+            <Text style={[styles.caption, { color: theme.textTertiary }]}>{snowAbove}</Text>
+          ) : null}
+          <Text style={[styles.caption, { color: theme.textTertiary }]}>
+            {t('card_snow_sub')}
+          </Text>
+        </View>
+      </Card>
+    ) : null,
+
+    graphs: show('graphs') ? (<Card revealDelay={660} theme={theme} title={t('card_graphs')} icon={TrendingUp} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('graphs') : undefined}>
+      <View style={styles.stack}>
+        <Text style={[styles.bigValue, { color: theme.textPrimary }]} numberOfLines={1}>
+          {formatTemp(current.temperature)}
+        </Text>
+        <Text style={[styles.caption, { color: theme.textTertiary }]}>{t('gx_card_caption')}</Text>
+      </View>
+    </Card>) : null,
+
+    sunTwilight: show('sunTwilight') ? (
+      <SunTwilightCard
+        theme={theme}
+        latitude={location.latitude}
+        longitude={location.longitude}
+        style={styles.half}
+        revealDelay={690}
+      />
+    ) : null,
+  };
+
+  return (
+    <View style={styles.grid}>
+      {(detailOrder ?? DEFAULT_DETAIL_ORDER).map((key) => (
+        <React.Fragment key={key}>{cards[key] ?? null}</React.Fragment>
+      ))}
 
       <StormDistanceCard theme={theme} stormRisk={stormRisk} />
 

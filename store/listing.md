@@ -29,9 +29,20 @@ attention with ads.
 • Warning outlines drawn right on the radar map
 
 **Home screen**
-• Five widgets (2×2 to a 4×3 dashboard) that follow your wallpaper
+• Six widgets (2×2 to a 4×3 dashboard) that follow your wallpaper and your language
+• Show, hide and reorder every card — drag to arrange, or use the move buttons and the Minimal / Balanced / Everything presets
+• Severe-weather warnings stay visible whatever you hide
 • Spoken daily digest — optionally upgraded with your own AI key
 • A weather journal that learns the temperatures where you feel cold or hot
+
+**Yours from the first launch**
+• A seven-step setup picks your language, city, interests, dashboard and units — skippable, and repeatable from Settings
+• Searchable settings in 16 languages, with a translation-feedback button that reaches the translator
+• Location permission is only asked when you tap “use my location”
+
+**Community and updates**
+• A Community & support screen: Telegram group, GitHub issues, star and share
+• Built-in update check: the app downloads and installs the newest release itself
 
 **Private by architecture**
 • No accounts. No tracking. No analytics. No ads.

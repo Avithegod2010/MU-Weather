@@ -78,5 +78,18 @@ export { default as Layers } from 'lucide-react-native/icons/layers';
 export { default as Plus } from 'lucide-react-native/icons/plus';
 export { default as Minus } from 'lucide-react-native/icons/minus';
 export { default as LocateFixed } from 'lucide-react-native/icons/locate-fixed';
+// ── v1.6.0: dashboard editor ──
+export { default as GripVertical } from 'lucide-react-native/icons/grip-vertical';
+export { default as RotateCcw } from 'lucide-react-native/icons/rotate-ccw';
+export { default as SlidersHorizontal } from 'lucide-react-native/icons/sliders-horizontal';
+// ── v1.6.0: community + updates ──
+export { default as Users } from 'lucide-react-native/icons/users';
+export { default as Send } from 'lucide-react-native/icons/send';
+export { default as Bug } from 'lucide-react-native/icons/bug';
+export { default as Lightbulb } from 'lucide-react-native/icons/lightbulb';
+export { default as MessageCircle } from 'lucide-react-native/icons/message-circle';
+export { default as Code } from 'lucide-react-native/icons/code';
+export { default as Globe } from 'lucide-react-native/icons/globe';
+export { default as ExternalLink } from 'lucide-react-native/icons/external-link';
 
 export type { LucideIcon } from 'lucide-react-native';

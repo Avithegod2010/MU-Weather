@@ -4,15 +4,25 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const ONBOARDED_KEY = '@mu_weather/onboarded_v1';
 
 export interface OnboardingState {
-  /** null = still loading the flag; false = show the intro; true = seen it. */
+  /** null = still loading the flag; false = show the setup flow; true = seen it. */
   done: boolean | null;
-  /** Persist the flag and close the intro. Never throws. */
+  /** Persist the flag and close the flow. Never throws. */
   complete: () => void;
+  /**
+   * Show the flow again from Settings. The flag is written as well, so a
+   * force-close halfway through reopens the setup instead of silently keeping
+   * a half-finished configuration.
+   */
+  restart: () => void;
 }
 
 /**
- * First-launch onboarding flag. Purely local: one AsyncStorage boolean set
- * when the user finishes (or skips) the intro, so it never shows again.
+ * First-launch setup flag. Purely local: one AsyncStorage string set when the
+ * person finishes (or skips) the flow, so it never shows again on its own.
+ *
+ * An existing install already has '1' stored from the earlier three-slide
+ * intro, so upgrading never re-opens setup for someone who is already using
+ * the app.
  */
 export function useOnboarding(): OnboardingState {
   const [done, setDone] = useState<boolean | null>(null);
@@ -37,5 +47,10 @@ export function useOnboarding(): OnboardingState {
     void AsyncStorage.setItem(ONBOARDED_KEY, '1').catch(() => undefined);
   }, []);
 
-  return { done, complete };
+  const restart = useCallback(() => {
+    setDone(false);
+    void AsyncStorage.setItem(ONBOARDED_KEY, '0').catch(() => undefined);
+  }, []);
+
+  return { done, complete, restart };
 }

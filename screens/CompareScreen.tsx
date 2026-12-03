@@ -221,7 +221,7 @@ export function CompareScreen({ theme, visible, onClose, entries, status, favori
         <View style={styles.loadingWrap}>
           <ActivityIndicator size="large" color={theme.textPrimary} />
           <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
-            Fetching weather for {entries.length} cities...
+            {t('cmp_fetching').replace('{n}', String(entries.length))}
           </Text>
         </View>
       ) : (
@@ -311,7 +311,7 @@ export function CompareScreen({ theme, visible, onClose, entries, status, favori
       )}
 
       <Text style={[styles.caption, { color: theme.textTertiary }]}>
-        Best value per row highlighted · live data
+        {t('cmp_best_row')}
       </Text>
       </>
       )}

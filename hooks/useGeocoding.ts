@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '../utils/i18n';
 import { searchCities } from '../api/openMeteo';
 import type { GeoLocation } from '../api/types';
 
@@ -29,7 +30,7 @@ export function useGeocoding(query: string) {
         }
       } catch {
         if (!cancelled) {
-          setError('City search failed. Check your connection.');
+          setError(t('geo_search_failed'));
           setSearching(false);
         }
       }

@@ -22,6 +22,12 @@ import { getWidgetRadarFrameSet } from '../utils/radarWidget';
 import { loadCitySnapshot } from '../utils/citySnapshots';
 import { stampWidgetRendered } from '../utils/widgetPresence';
 import { loadWidgetCity, loadWidgetCities } from '../utils/widgetCityConfig';
+import {
+  LANGUAGES,
+  resolveSystemLanguage,
+  setLanguage,
+  type LanguageKey,
+} from '../utils/i18n';
 import { TOPIC_KEYS } from '../config/tiles';
 import type { WeatherBundle } from '../api/types';
 
@@ -136,7 +142,19 @@ async function loadWidgetSettings(): Promise<{ themeKey?: string; isLight?: bool
   try {
     const raw = await AsyncStorage.getItem(SETTINGS_CACHE_KEY);
     if (!raw) return {};
-    const parsed = JSON.parse(raw) as { colorTheme?: string; themeMode?: 'system' | 'light' | 'dark' };
+    const parsed = JSON.parse(raw) as {
+      colorTheme?: string;
+      themeMode?: 'system' | 'light' | 'dark';
+      language?: string;
+      languageFollowsSystem?: boolean;
+    };
+    // Widgets draw in the app's language. This task runs in its own JS context,
+    // so the language has to be restored from storage before anything renders.
+    const followed = parsed.languageFollowsSystem ? resolveSystemLanguage() : null;
+    const candidate = followed ?? parsed.language;
+    if (candidate && LANGUAGES.some((option) => option.key === candidate)) {
+      setLanguage(candidate as LanguageKey);
+    }
     const themeMode = parsed.themeMode ?? 'system';
     const isLight = themeMode === 'light' || (themeMode === 'system' ? true : false);
     return { themeKey: parsed.colorTheme, isLight };

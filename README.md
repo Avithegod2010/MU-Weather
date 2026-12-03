@@ -34,6 +34,15 @@
 
 <p align="center"><sub>Today’s weather · Hourly forecast · Day detail</sub></p>
 
+<p align="center">
+  <a href="scripts/visual/results/v1.6.0/setup-language.png"><img src="scripts/visual/results/v1.6.0/setup-language.png" width="24%" alt="First-launch setup asking for the app language" /></a>
+  <a href="scripts/visual/results/v1.6.0/dashboard-editor.png"><img src="scripts/visual/results/v1.6.0/dashboard-editor.png" width="24%" alt="Dashboard editor with card visibility switches and move controls" /></a>
+  <a href="scripts/visual/results/v1.6.0/home-rearranged.png"><img src="scripts/visual/results/v1.6.0/home-rearranged.png" width="24%" alt="Home screen with a custom card order and the edit dashboard shortcut" /></a>
+  <a href="scripts/visual/results/v1.6.0/settings-search.png"><img src="scripts/visual/results/v1.6.0/settings-search.png" width="24%" alt="Searching the settings screen" /></a>
+</p>
+
+<p align="center"><sub>Setup · Dashboard editor · Your own order · Searchable settings</sub></p>
+
 <a name="-features"></a>
 
 <a name="what-you-can-do"></a>
@@ -42,7 +51,7 @@
 
 | ☀️ See what’s ahead | 🌧️ Track rain | 🎨 Make it yours |
 | --- | --- | --- |
-| Check the 16-day forecast, hourly conditions and the next chance of rain. | Play or scrub the radar timeline. See official warnings in supported regions. | Choose from five widgets and use Material You colours on Android 12 or newer. |
+| Check the 16-day forecast, hourly conditions and the next chance of rain. | Play or scrub the radar timeline. See official warnings in supported regions. | Choose your own cards and order, pick Material You colours on Android 12 or newer, and use any of 16 languages. |
 
 <a name="install"></a>
 

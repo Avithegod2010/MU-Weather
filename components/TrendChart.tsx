@@ -177,7 +177,7 @@ export function TrendChart({ theme, hours, ensemble }: TrendChartProps) {
       </ScrollView>
 
       <Text style={[styles.caption, { color: theme.textTertiary }]}>
-        Next 48 hours · {formatTemp(tempMin)} to {formatTemp(tempMax)} · wind to {Math.round(convertWind(windMax / 1.15))} {windUnitLabel()}
+        {t('trend_next48')} · {formatTemp(tempMin)} to {formatTemp(tempMax)} · {t('trend_wind_to').replace('{dir}', String(Math.round(convertWind(windMax / 1.15))))} {windUnitLabel()}
         {bandPath || windBandPath ? ` · ${t('trend_band_caption')}` : ''}
       </Text>
     </Card>

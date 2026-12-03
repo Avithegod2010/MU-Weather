@@ -999,9 +999,7 @@ export function AlertsScreen({
         <View style={[styles.noteCard, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
           <Info size={16} color={theme.textSecondary} strokeWidth={2.2} />
           <Text style={[styles.noteText, { color: theme.textSecondary }]}>
-            Alerts evaluate on every forecast refresh (app open or pull-to-refresh), with a
-            6-hour cooldown per alert type. Saved-city checks run in the background at most
-            every 20 minutes. Pollen data covers Europe only.
+            {t('alerts_eval_note')}
           </Text>
         </View>
       </ScrollView>

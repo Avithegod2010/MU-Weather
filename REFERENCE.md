@@ -79,14 +79,18 @@
 ### Customisation & platform
 
 - **10 colour themes**, including AMOLED black and **Material You** (wallpaper-derived, Android 12+)
-- **Style** — material or glass · **Density** — comfortable or compact
-- **Icon styles** — outline, filled or colourful
-- **Tile animations** — fade, slide, zoom or push, plus per-section visibility under *Adjust tiles*
-- **Home backgrounds** — dynamic weather, aurora, sunset, ocean, midnight, forest
-- **Home-screen widgets** — five widgets (one with an hourly strip), refreshed in the background, coloured from the current sky (weather and day or night), not Material You
-- **App shortcuts** — `muweather://radar` · `muweather://search` · `muweather://favorites`
-- **Accessibility** — TalkBack labels throughout, reduced-motion support, font-fitting for long translated labels
-- **Offline-friendly** — the last snapshot, caches and history live on the device and are served without a connection
+- **Style** - material or glass · **Density** - comfortable or compact
+- **Icon styles** - outline, filled or colourful
+- **Tile animations** - fade, slide, zoom or push
+- **Customizable dashboard** - show, hide and reorder every home-screen card. Sections move anywhere on the screen; the Details grid is reorderable within itself. Drag the grip or use the move-up/move-down buttons (both carry accessibility labels and adjustable actions). **Minimal / Balanced / Everything** presets, a reset, and an "Edit dashboard" shortcut on the home screen itself. Severe-weather warnings stay visible whatever you choose.
+- **First-launch setup** - seven skippable steps: language, welcome, location, interests, dashboard preset, units and notifications, then a preview. Re-runnable from Settings. Location permission is only requested from the explicit "use my location" button.
+- **Searchable settings** - the whole settings tree is searchable by translated label or English alias.
+- **Follow system language** - optional, read through `Intl` (no extra native dependency).
+- **Home backgrounds** - dynamic weather, aurora, sunset, ocean, midnight, forest
+- **Home-screen widgets** - six widgets, refreshed in the background, coloured from the current sky (weather and day or night), not Material You. Widget labels follow the app language.
+- **App shortcuts** - `muweather://radar` · `muweather://search` · `muweather://favorites`
+- **Accessibility** - TalkBack labels throughout, reduced-motion support, font-fitting for long translated labels
+- **Offline-friendly** - the last snapshot, caches and history live on the device and are served without a connection
 
 ## Languages
 

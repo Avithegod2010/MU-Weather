@@ -79,6 +79,8 @@ __pycache__/
 
 # Device-only Perfetto traces and generated capture reports
 # ── batch scratch: local i18n generator/tsc/audit tooling, not part of the catalogs ──
+# One rule instead of a list that grew every session.
+.tmp-*
 .tmp-uk-gen.cjs
 .tmp-ru-gen.cjs
 .tmp-build-catalog.cjs

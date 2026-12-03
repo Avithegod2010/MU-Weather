@@ -31,6 +31,8 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 
 LOCATION_KEY = '@mu_weather/last_location_v1'
 SETTINGS_KEY = '@mu_weather/settings_v1'
+# Set so captures show the home screen instead of the first-launch setup flow.
+ONBOARDED_KEY = '@mu_weather/onboarded_v1'
 
 # Rain and snow are the particle conditions; thunder adds lightning and clouds.
 SKY_SCENARIOS = [
@@ -64,8 +66,16 @@ def open_page(browser, base_url, condition, is_day, settings_overrides=None, vie
     settings = {'skyMotion': True, **(settings_overrides or {})}
     # Guarded: some frames (about:blank, sandboxed iframes) deny localStorage access.
     seed = (
-        "try { localStorage.setItem(%r, %r); localStorage.setItem(%r, %r); } catch (e) {}"
-        % (LOCATION_KEY, json.dumps(fixtures.location()), SETTINGS_KEY, json.dumps(settings))
+        "try { localStorage.setItem(%r, %r); localStorage.setItem(%r, %r); "
+        "localStorage.setItem(%r, %r); } catch (e) {}"
+        % (
+            LOCATION_KEY,
+            json.dumps(fixtures.location()),
+            SETTINGS_KEY,
+            json.dumps(settings),
+            ONBOARDED_KEY,
+            '1',
+        )
     )
     context.add_init_script(seed)
     forecast = json.dumps(fixtures.forecast(condition, is_day))

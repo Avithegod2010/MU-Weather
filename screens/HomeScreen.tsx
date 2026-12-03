@@ -1,4 +1,4 @@
-import { t } from '../utils/i18n';
+import { getLanguage, t } from '../utils/i18n';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { F } from '../theme/typography';
 import {
@@ -42,6 +42,8 @@ import {
   TriangleAlert,
   Navigation2,
   Database,
+  LayoutGrid,
+  LocateFixed,
   } from '../utils/uiIcons';
 import { ShareCard } from '../components/ShareCard';
 import { TrendChart } from '../components/TrendChart';
@@ -127,7 +129,16 @@ import { useNwsWarnings } from '../hooks/useNwsWarnings';
 import { useCanadaAlerts } from '../hooks/useCanadaAlerts';
 import { useYearDays } from '../hooks/useYearDays';
 import { useOnboarding } from '../hooks/useOnboarding';
-import { OnboardingSheet } from '../components/OnboardingSheet';
+import { OnboardingFlow } from '../components/OnboardingFlow';
+import { DashboardEditor } from '../components/DashboardEditor';
+import {
+  CHAPTER_TITLE_KEYS,
+  HOME_SECTION_DEFS,
+  isCardVisible,
+  isSectionAvailable,
+  type ChapterId,
+  type HomeSectionId,
+} from '../config/dashboard';
 import { ClimateCard } from '../components/ClimateCard';
 import { OnThisDayCard } from '../components/OnThisDayCard';
 import { WarningsCard } from '../components/WarningsCard';
@@ -143,6 +154,20 @@ import { loadLastLocation, saveLastLocation } from '../utils/storage';
 import { assessWeatherCacheFreshness, weatherLocationKey } from '../utils/freshnessPolicy';
 import { buildCurrentImpactTimeline } from '../utils/currentImpactTimeline';
 import type { DayPoint, GeoLocation } from '../api/types';
+
+/** Chapter of every section, so the renderer never has to search the registry. */
+const SECTION_CHAPTER = Object.fromEntries(
+  HOME_SECTION_DEFS.map((def) => [def.id, def.chapter]),
+) as Record<HomeSectionId, ChapterId>;
+
+/**
+ * Sections whose feature flag is on in this build. A section behind a disabled
+ * flag renders nothing, so it must not reserve an order slot either - otherwise
+ * its chapter heading would be emitted above an empty gap.
+ */
+const SECTION_AVAILABLE = Object.fromEntries(
+  HOME_SECTION_DEFS.map((def) => [def.id, isSectionAvailable(def)]),
+) as Record<HomeSectionId, boolean>;
 
 function forecastLocalIso(epoch: number, utcOffsetSeconds: number): string {
   return new Date(epoch + utcOffsetSeconds * 1000).toISOString().slice(0, 16);
@@ -169,6 +194,7 @@ export function HomeScreen() {
   const [radarOpen, setRadarOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [dashboardOpen, setDashboardOpen] = useState(false);
   const [calendarEnabled, setCalendarEnabled] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [modelsOpen, setModelsOpen] = useState(false);
@@ -435,7 +461,7 @@ export function HomeScreen() {
     () => computeNowcast(weather.data?.minutely ?? []),
     [weather.data],
   );
-  const showSection = (key: string) => !(settings.hiddenTiles ?? []).includes(key);
+  const showSection = (key: string) => isCardVisible(settings.hiddenTiles ?? [], key);
   const highlights = useMemo(
     () => (weather.data ? computeHighlights(weather.data, nowcast) : []),
     [weather.data, nowcast],
@@ -551,23 +577,36 @@ export function HomeScreen() {
         setBootstrapped(true);
         return;
       }
-      try {
-        const current = await getCurrentLocation();
-        setActive(current);
-        void saveLastLocation(current);
-        setLocationError(null);
-      } catch (error) {
-        if (error instanceof LocationPermissionError) {
-          setLocationError('Location permission is off. Pick a city instead.');
-        } else {
-          setLocationError('Could not determine your location.');
-        }
-        setSearchOpen(true);
-      } finally {
-        setLocating(false);
-        setBootstrapped(true);
-      }
+      // v1.6.0: launching the app no longer asks for location permission. On a
+      // fresh install the setup flow offers "use my location" as an explicit
+      // button, and the home screen offers "choose a city". A permission dialog
+      // on first paint is exactly what the spec rules out.
+      setLocating(false);
+      setBootstrapped(true);
     })();
+  }, []);
+
+  /**
+   * The only place that asks for location permission. Returns a reason instead
+   * of throwing so the setup flow can say what happened.
+   */
+  const useDeviceLocation = useCallback(async (): Promise<{
+    ok: boolean;
+    reason?: 'denied' | 'failed';
+  }> => {
+    try {
+      const current = await getCurrentLocation();
+      setActive(current);
+      void saveLastLocation(current);
+      setLocationError(null);
+      return { ok: true };
+    } catch (error) {
+      const reason = error instanceof LocationPermissionError ? 'denied' : 'failed';
+      setLocationError(
+        reason === 'denied' ? t('err_location_denied') : t('err_location_failed'),
+      );
+      return { ok: false, reason };
+    }
   }, []);
 
   const selectLocation = useCallback((location: GeoLocation) => {
@@ -584,29 +623,286 @@ export function HomeScreen() {
 
   const refreshing = weather.status === 'refreshing';
 
-  // Chapter headers appear only when a section inside the chapter will render.
-  // Each test repeats the flag and tile checks of the sections it groups.
-  const chapterNow =
-    showSection('highlights') ||
-    showSection('journal') ||
-    showSection('nowcast') ||
-    (FEATURES.meteoalarm && showSection('warnings'));
-  const chapterToday =
-    showSection('rainChart') || showSection('hourly') || (FEATURES.trendChart && showSection('trend'));
-  const chapterWeek =
-    showSection('daily') || showSection('pastWeek') || (FEATURES.climate && showSection('climate'));
-  const chapterPlan =
-    (FEATURES.bestWindow && showSection('bestWindow') && (!!bestWindowLabel || weekend != null)) ||
-    (FEATURES.activityPlanner && showSection('activity')) ||
-    showSection('tripPlanner') ||
-    (FEATURES.marineForecast && showSection('marine')) ||
-    (FEATURES.calendarWeather && showSection('calendar'));
-  const chapterInsights =
-    showSection('yearReview') ||
-    showSection('records') ||
-    (FEATURES.onThisDay && showSection('onThisDay')) ||
-    (FEATURES.aurora && showSection('aurora')) ||
-    (FEATURES.modelComparison && showSection('models'));
+  // ── v1.6.0: ordered dashboard ─────────────────────────────────────────────
+  // Sections render from the saved order rather than from JSX order, so the
+  // dashboard editor and the home screen cannot drift apart. A chapter heading
+  // is emitted wherever the chapter *changes*, which keeps the headings honest
+  // even when someone puts a "week" card above a "now" card.
+  const orderedSections = (settings.sectionOrder ?? []).filter(
+    (id) => SECTION_AVAILABLE[id] && showSection(id),
+  );
+
+  /**
+   * One switch instead of twenty inline blocks: the previous JSX order WAS the
+   * data model, so reordering meant editing JSX. Each case keeps the exact
+   * reveal timings, feature flags and data guards the block had before.
+   */
+  const renderHomeSection = (id: HomeSectionId): React.ReactNode => {
+    const data = weather.data;
+    if (!data) return null;
+    switch (id) {
+      case 'highlights':
+        return (
+          <Reveal delay={60}>
+            <HighlightsCard theme={theme} highlights={highlights} />
+          </Reveal>
+        );
+
+      case 'journal':
+        return (
+          <View ref={journalWrapRef} collapsable={false}>
+            <ComfortJournalCard
+              theme={theme}
+              today={comfort.today}
+              total={comfort.total}
+              entries={comfort.entries}
+              onRate={(rating) => {
+                comfort.rate(rating, {
+                  tApparent: data.current.apparentTemperature,
+                  humidity: data.current.humidity,
+                  wind: data.current.windSpeed,
+                  tMax: data.daily[0] ? data.daily[0].tMax : data.current.temperature,
+                  tMin: data.daily[0] ? data.daily[0].tMin : data.current.temperature,
+                });
+              }}
+              revealDelay={100}
+            />
+          </View>
+        );
+
+      case 'nowcast':
+        return (
+          <Reveal delay={80}>
+            <NowcastCard theme={theme} minutely={data.minutely} nowcast={nowcast} />
+          </Reveal>
+        );
+
+      case 'warnings':
+        return (
+          <>
+            {FEATURES.meteoalarm ? (
+              <Reveal delay={156}>
+                <WarningsCard
+                  theme={theme}
+                  warnings={meteoAlarm.warnings}
+                  status={meteoAlarm.status}
+                  updatedAt={meteoAlarm.updatedAt}
+                  now={planningNow}
+                />
+              </Reveal>
+            ) : null}
+            {FEATURES.nws ? (
+              <Reveal delay={157}>
+                <USWarningsCard
+                  theme={theme}
+                  alerts={nwsWarnings.alerts}
+                  status={nwsWarnings.status}
+                  updatedAt={nwsWarnings.updatedAt}
+                  now={planningNow}
+                />
+              </Reveal>
+            ) : null}
+            {FEATURES.canada ? (
+              <Reveal delay={158}>
+                <CanadaWarningsCard
+                  theme={theme}
+                  alerts={canadaAlerts.alerts}
+                  status={canadaAlerts.status}
+                  updatedAt={canadaAlerts.updatedAt}
+                  now={planningNow}
+                />
+              </Reveal>
+            ) : null}
+            <Reveal delay={158}>
+              <ProviderStatusCard
+                theme={theme}
+                weather={data}
+                ensemble={ensemble}
+                officialWarnings={meteoAlarm}
+                secondaryProvider={providerCheck}
+                now={planningNow}
+              />
+            </Reveal>
+          </>
+        );
+
+      case 'rainChart':
+        return (
+          <Reveal delay={100} wipe>
+            <Card theme={theme} title={t('card_rain')}>
+              <RainProbabilityChart
+                theme={theme}
+                hours={data.hourly}
+                calibration={forecastCalibration.rain}
+                rainEpisodes={ensemble.spread ? ensemble.spread.rainEpisodes ?? [] : null}
+                ensemblePoints={ensemble.spread?.points ?? null}
+                ensembleFetchedAt={ensemble.spread?.fetchedAt ?? null}
+                now={planningNow}
+              />
+            </Card>
+          </Reveal>
+        );
+
+      case 'hourly':
+        return (
+          <Reveal delay={170} wipe>
+            <HourlyForecast theme={theme} hours={data.hourly} focus={hourFocus} />
+          </Reveal>
+        );
+
+      case 'trend':
+        return FEATURES.trendChart ? (
+          <>
+            <Reveal delay={140} wipe>
+              <TrendChart theme={theme} hours={data.hourly} ensemble={ensemble.spread?.points ?? null} />
+            </Reveal>
+            <Reveal delay={165}>
+              <EnsembleCalibrationCard theme={theme} summary={forecastCalibration.ensemble} />
+            </Reveal>
+          </>
+        ) : null;
+
+      case 'daily':
+        return (
+          <Reveal delay={120}>
+            <SectionTitle theme={theme}>{t('sec_daily')}</SectionTitle>
+            <DailyForecast theme={theme} days={data.daily} onPressDay={handlePressDay} />
+          </Reveal>
+        );
+
+      case 'pastWeek':
+        return (
+          <Reveal delay={150}>
+            <PastWeekCard
+              theme={theme}
+              days={pastDays.days}
+              location={active}
+              pastDaysRange={settings.pastDaysRange}
+              onRangeChange={(range) => updateSettings({ pastDaysRange: range })}
+            />
+          </Reveal>
+        );
+
+      case 'climate':
+        return FEATURES.climate ? (
+          <Reveal delay={152}>
+            <ClimateCard
+              theme={theme}
+              months={climateNormals.months}
+              status={climateNormals.status}
+              todayTMax={data.daily[0]?.tMax ?? null}
+            />
+          </Reveal>
+        ) : null;
+
+      case 'bestWindow':
+        return FEATURES.bestWindow ? (
+          <Reveal delay={210}>
+            <BestWindowCard
+              theme={theme}
+              line={bestWindowLabel}
+              score={bestWindow?.score ?? null}
+              reasons={bestWindow?.reasons ?? []}
+              preferences={effectiveOutdoorPreferences(settings.outdoorPreferences)}
+              onPreferenceStep={adjustOutdoorPreference}
+              windowFeedback={outdoorWindowFeedback.vote}
+              windowFeedbackTrend={outdoorWindowFeedback.trend}
+              onWindowFeedback={(vote) => {
+                haptics.select();
+                outdoorWindowFeedback.submit(vote);
+              }}
+              journalSamples={comfort.total}
+              journalSuggestionSamples={comfort.calibration?.samples ?? comfort.total}
+              journalSuggestionOffsetC={comfort.calibration?.offsetC ?? null}
+              journalAppliedOffsetC={settings.outdoorPreferences.journalTemperatureOffsetC ?? 0}
+              onApplyJournalSuggestion={applyJournalOutdoorSuggestion}
+              onResetJournalSuggestion={resetJournalOutdoorSuggestion}
+              weekend={weekend?.line ?? null}
+            />
+          </Reveal>
+        ) : null;
+
+      case 'activity':
+        return FEATURES.activityPlanner ? (
+          <Reveal delay={160}>
+            <ActivityCard theme={theme} data={data} />
+          </Reveal>
+        ) : null;
+
+      case 'tripPlanner':
+        return (
+          <Reveal delay={165}>
+            <TripPlannerCard
+              theme={theme}
+              favorites={favoritesState.favorites}
+              outdoorPreferences={settings.outdoorPreferences}
+              onOpenFavorites={() => setFavoritesOpen(true)}
+            />
+          </Reveal>
+        );
+
+      case 'marine':
+        return FEATURES.marineForecast ? (
+          <Reveal delay={200}>
+            <MarineCard theme={theme} state={marine} />
+          </Reveal>
+        ) : null;
+
+      case 'calendar':
+        return FEATURES.calendarWeather ? (
+          <Reveal delay={180}>
+            <CalendarCard
+              theme={theme}
+              state={calendarWeather}
+              data={data}
+              onEnable={() => setCalendarEnabled(true)}
+            />
+          </Reveal>
+        ) : null;
+
+      case 'yearReview':
+        return <YearReviewCard theme={theme} rows={yearReview.rows} revealDelay={140} />;
+
+      case 'records':
+        return <RecordCard theme={theme} records={records.records} revealDelay={180} />;
+
+      case 'onThisDay':
+        return FEATURES.onThisDay ? (
+          <Reveal delay={154}>
+            <OnThisDayCard
+              theme={theme}
+              years={onThisDay.years}
+              status={onThisDay.status}
+              onExplore={() => setHistoryOpen(true)}
+            />
+          </Reveal>
+        ) : null;
+
+      case 'aurora':
+        return FEATURES.aurora ? (
+          <Reveal delay={220}>
+            <AuroraCard
+              theme={theme}
+              forecast={aurora.forecast}
+              latitude={active?.latitude ?? null}
+              extras={aurora.extras}
+            />
+          </Reveal>
+        ) : null;
+
+      case 'models':
+        return FEATURES.modelComparison ? (
+          <Reveal delay={205}>
+            <Card theme={theme} title={t('mc_title')} icon={Database} onPress={() => setModelsOpen(true)}>
+              <Text style={[styles.credit, { color: theme.textTertiary }]}>{t('mc_caption')}</Text>
+            </Card>
+          </Reveal>
+        ) : null;
+
+      default:
+        return null;
+    }
+  };
 
   if (!bootstrapped || locating || (weather.status === 'loading' && !weather.data && !weather.errorMessage)) {
     return (
@@ -832,292 +1128,75 @@ export function HomeScreen() {
                 </Reveal>
               ) : null}
 
-              {chapterNow ? (
-                <Reveal delay={40}>
-                  <ChapterHeader theme={theme} title={t('chapter_now')} />
-                </Reveal>
-              ) : null}
-
-              {showSection('highlights') ? (
-                <Reveal delay={60}>
-                  <HighlightsCard theme={theme} highlights={highlights} />
-                </Reveal>
-              ) : null}
-
-              {/* Weather journal: "How did today feel?" - only prompts for today,
-                  and its answer calibrates the wear line above. */}
-              {showSection('journal') ? (
-                <View ref={journalWrapRef} collapsable={false}>
-                  <ComfortJournalCard
-                    theme={theme}
-                    today={comfort.today}
-                    total={comfort.total}
-                    entries={comfort.entries}
-                    onRate={(rating) => {
-                      const data = weather.data;
-                      comfort.rate(rating, {
-                        tApparent: data ? data.current.apparentTemperature : null,
-                        humidity: data ? data.current.humidity : null,
-                        wind: data ? data.current.windSpeed : null,
-                        tMax: data && data.daily[0] ? data.daily[0].tMax : (data ? data.current.temperature : 0),
-                        tMin: data && data.daily[0] ? data.daily[0].tMin : (data ? data.current.temperature : 0),
-                      });
-                    }}
-                    revealDelay={100}
-                  />
-                </View>
-              ) : null}
-
-              {showSection('nowcast') ? (
-                <Reveal delay={80}>
-                  <NowcastCard
-                    theme={theme}
-                    minutely={weather.data.minutely}
-                    nowcast={nowcast}
-                  />
-                </Reveal>
-              ) : null}
-
-              {FEATURES.meteoalarm && showSection('warnings') ? (
-                <Reveal delay={156}>
-                  <WarningsCard
-                    theme={theme}
-                    warnings={meteoAlarm.warnings}
-                    status={meteoAlarm.status}
-                    updatedAt={meteoAlarm.updatedAt}
-                    now={planningNow}
-                  />
-                </Reveal>
-              ) : null}
-              {FEATURES.nws && showSection('warnings') ? (
-                <Reveal delay={157}>
-                  <USWarningsCard
-                    theme={theme}
-                    alerts={nwsWarnings.alerts}
-                    status={nwsWarnings.status}
-                    updatedAt={nwsWarnings.updatedAt}
-                    now={planningNow}
-                  />
-                </Reveal>
-              ) : null}
-              {FEATURES.canada && showSection('warnings') ? (
-                <Reveal delay={158}>
-                  <CanadaWarningsCard
-                    theme={theme}
-                    alerts={canadaAlerts.alerts}
-                    status={canadaAlerts.status}
-                    updatedAt={canadaAlerts.updatedAt}
-                    now={planningNow}
-                  />
-                </Reveal>
-              ) : null}
-              {showSection('warnings') && weather.data ? (
-                <Reveal delay={158}>
-                  <ProviderStatusCard
-                    theme={theme}
-                    weather={weather.data}
-                    ensemble={ensemble}
-                    officialWarnings={meteoAlarm}
-                    secondaryProvider={providerCheck}
-                    now={planningNow}
-                  />
-                </Reveal>
-              ) : null}
-
-              {chapterToday ? (
-                <Reveal delay={40}>
-                  <ChapterHeader theme={theme} title={t('chapter_today')} />
-                </Reveal>
-              ) : null}
-
-              {showSection('rainChart') ? (
-                <Reveal delay={100} wipe>
-                  <Card theme={theme} title={t('card_rain')}>
-                    <RainProbabilityChart
-                      theme={theme}
-                      hours={weather.data.hourly}
-                      calibration={forecastCalibration.rain}
-                      rainEpisodes={ensemble.spread ? ensemble.spread.rainEpisodes ?? [] : null}
-                      ensemblePoints={ensemble.spread?.points ?? null}
-                      ensembleFetchedAt={ensemble.spread?.fetchedAt ?? null}
-                      now={planningNow}
-                    />
-                  </Card>
-                </Reveal>
-              ) : null}
-
-              {showSection('hourly') ? (
-                <Reveal delay={170} wipe>
-                  <HourlyForecast theme={theme} hours={weather.data.hourly} focus={hourFocus} />
-                </Reveal>
-              ) : null}
-
-              {FEATURES.trendChart && showSection('trend') ? (
-                <>
-                  <Reveal delay={140} wipe>
-                    <TrendChart theme={theme} hours={weather.data.hourly} ensemble={ensemble.spread?.points ?? null} />
-                  </Reveal>
-                  <Reveal delay={165}>
-                    <EnsembleCalibrationCard theme={theme} summary={forecastCalibration.ensemble} />
-                  </Reveal>
-                </>
-              ) : null}
-
-              {chapterWeek ? (
-                <Reveal delay={40}>
-                  <ChapterHeader theme={theme} title={t('chapter_week')} />
-                </Reveal>
-              ) : null}
-
-              {showSection('daily') ? (
-                <Reveal delay={120}>
-                  <SectionTitle theme={theme}>{t('sec_daily')}</SectionTitle>
-                  <DailyForecast
-                    theme={theme}
-                    days={weather.data.daily}
-                    onPressDay={handlePressDay}
-                  />
-                </Reveal>
-              ) : null}
-
-              {showSection('pastWeek') ? (
-                <Reveal delay={150}>
-                  <PastWeekCard
-                    theme={theme}
-                    days={pastDays.days}
-                    location={active}
-                    pastDaysRange={settings.pastDaysRange}
-                    onRangeChange={(range) => updateSettings({ pastDaysRange: range })}
-                  />
-                </Reveal>
-              ) : null}
-
-              {FEATURES.climate && showSection('climate') ? (
-                <Reveal delay={152}>
-                  <ClimateCard
-                    theme={theme}
-                    months={climateNormals.months}
-                    status={climateNormals.status}
-                    todayTMax={weather.data.daily[0]?.tMax ?? null}
-                  />
-                </Reveal>
-              ) : null}
-
-              {chapterPlan ? (
-                <Reveal delay={40}>
-                  <ChapterHeader theme={theme} title={t('chapter_plan')} />
-                </Reveal>
-              ) : null}
-
-              {/* ── bot2: aurora + alerts + wear ── */}
-              {FEATURES.bestWindow && showSection('bestWindow') && (bestWindowLabel || weekend) ? (
-                <Reveal delay={210}>
-                  <BestWindowCard
-                    theme={theme}
-                    line={bestWindowLabel}
-                    score={bestWindow?.score ?? null}
-                    reasons={bestWindow?.reasons ?? []}
-                    preferences={effectiveOutdoorPreferences(settings.outdoorPreferences)}
-                    onPreferenceStep={adjustOutdoorPreference}
-                    windowFeedback={outdoorWindowFeedback.vote}
-                    windowFeedbackTrend={outdoorWindowFeedback.trend}
-                    onWindowFeedback={(vote) => {
-                      haptics.select();
-                      outdoorWindowFeedback.submit(vote);
-                    }}
-                    journalSamples={comfort.total}
-                    journalSuggestionSamples={comfort.calibration?.samples ?? comfort.total}
-                    journalSuggestionOffsetC={comfort.calibration?.offsetC ?? null}
-                    journalAppliedOffsetC={settings.outdoorPreferences.journalTemperatureOffsetC ?? 0}
-                    onApplyJournalSuggestion={applyJournalOutdoorSuggestion}
-                    onResetJournalSuggestion={resetJournalOutdoorSuggestion}
-                    weekend={weekend?.line ?? null}
-                  />
-                </Reveal>
-              ) : null}
-
-              {FEATURES.activityPlanner && showSection('activity') ? (
-                <Reveal delay={160}>
-                  <ActivityCard theme={theme} data={weather.data} />
-                </Reveal>
-              ) : null}
-
-              {showSection('tripPlanner') ? (
-                <Reveal delay={165}>
-                  <TripPlannerCard
-                    theme={theme}
-                    favorites={favoritesState.favorites}
-                    outdoorPreferences={settings.outdoorPreferences}
-                    onOpenFavorites={() => setFavoritesOpen(true)}
-                  />
-                </Reveal>
-              ) : null}
-
-              {FEATURES.marineForecast && showSection('marine') ? (
-                <Reveal delay={200}>
-                  <MarineCard theme={theme} state={marine} />
-                </Reveal>
-              ) : null}
-
-              {FEATURES.calendarWeather && showSection('calendar') ? (
-                <Reveal delay={180}>
-                  <CalendarCard
-                    theme={theme}
-                    state={calendarWeather}
-                    data={weather.data}
-                    onEnable={() => setCalendarEnabled(true)}
-                  />
-                </Reveal>
-              ) : null}
-
-              {chapterInsights ? (
-                <Reveal delay={40}>
-                  <ChapterHeader theme={theme} title={t('chapter_insights')} />
-                </Reveal>
-              ) : null}
-
-              {showSection('yearReview') ? (
-                <YearReviewCard theme={theme} rows={yearReview.rows} revealDelay={140} />
-              ) : null}
-
-              {showSection('records') ? (
-                <RecordCard theme={theme} records={records.records} revealDelay={180} />
-              ) : null}
-
-              {FEATURES.onThisDay && showSection('onThisDay') ? (
-                <Reveal delay={154}>
-                  <OnThisDayCard
-                    theme={theme}
-                    years={onThisDay.years}
-                    status={onThisDay.status}
-                    onExplore={() => setHistoryOpen(true)}
-                  />
-                </Reveal>
-              ) : null}
-
-              {FEATURES.aurora && showSection('aurora') ? (
-                <Reveal delay={220}>
-                  <AuroraCard
-                    theme={theme}
-                    forecast={aurora.forecast}
-                    latitude={active?.latitude ?? null}
-                    extras={aurora.extras}
-                  />
-                </Reveal>
-              ) : null}
-
-              {FEATURES.modelComparison && showSection('models') ? (
-                <Reveal delay={205}>
-                  <Card
-                    theme={theme}
-                    title={t('mc_title')}
-                    icon={Database}
-                    onPress={() => setModelsOpen(true)}
+              {/* Direct shortcut to personalization, so it is reachable without
+                  hunting through Settings. */}
+              <Reveal delay={30}>
+                <Pressable
+                  onPress={() => {
+                    haptics.select();
+                    setDashboardOpen(true);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('dash_edit')}
+                  style={({ pressed }) => [
+                    styles.customizeChip,
+                    { backgroundColor: theme.chipBg, opacity: pressed ? 0.7 : 1 },
+                  ]}
+                >
+                  <LayoutGrid size={14} color={theme.textSecondary} strokeWidth={2.2} />
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.customizeChipText, { color: theme.textSecondary }]}
                   >
-                    <Text style={[styles.credit, { color: theme.textTertiary }]}>
-                      {t('mc_caption')}
-                    </Text>
-                  </Card>
+                    {t('dash_edit')}
+                  </Text>
+                </Pressable>
+              </Reveal>
+
+              {orderedSections.map((id, index) => {
+                const chapter = SECTION_CHAPTER[id];
+                const previousChapter =
+                  index === 0 ? null : SECTION_CHAPTER[orderedSections[index - 1]];
+                return (
+                  <React.Fragment key={id}>
+                    {chapter !== previousChapter ? (
+                      <Reveal delay={40}>
+                        <ChapterHeader theme={theme} title={t(CHAPTER_TITLE_KEYS[chapter])} />
+                      </Reveal>
+                    ) : null}
+                    {renderHomeSection(id)}
+                  </React.Fragment>
+                );
+              })}
+
+              {orderedSections.length === 0 ? (
+                <Reveal delay={40}>
+                  <Pressable
+                    onPress={() => {
+                      haptics.select();
+                      setDashboardOpen(true);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t('st_all_hidden')} ${t('st_all_hidden_body')}`}
+                    style={({ pressed }) => [
+                      styles.emptyCards,
+                      {
+                        backgroundColor: theme.cardBg,
+                        borderColor: theme.cardBorder,
+                        opacity: pressed ? 0.75 : 1,
+                      },
+                    ]}
+                  >
+                    <LayoutGrid size={22} color={theme.textSecondary} strokeWidth={2} />
+                    <View style={styles.emptyCardsTexts}>
+                      <Text style={[styles.emptyCardsTitle, { color: theme.textPrimary }]}>
+                        {t('st_all_hidden')}
+                      </Text>
+                      <Text style={[styles.emptyCardsBody, { color: theme.textSecondary }]}>
+                        {t('st_all_hidden_body')}
+                      </Text>
+                    </View>
+                  </Pressable>
                 </Reveal>
               ) : null}
 
@@ -1136,6 +1215,7 @@ export function HomeScreen() {
                   hourlyAll={weather.data.hourlyAll}
                   elevation={weather.data.elevation}
                   hiddenTiles={settings.hiddenTiles}
+                  detailOrder={settings.detailOrder}
                   onOpenTopic={
                     FEATURES.tileDetails
                       ? (topic) => {
@@ -1150,11 +1230,14 @@ export function HomeScreen() {
               <Reveal delay={100}>
                 <View style={styles.footerRow}>
                   <Text style={[styles.credit, { color: theme.textTertiary }]}>
-                    Updated{' '}
-                    {new Date(weather.data.fetchedAt).toLocaleTimeString([], {
-                      hour: 'numeric',
-                      minute: '2-digit',
-                    })}
+                    {t('home_updated').replace(
+                      '{time}',
+                      new Date(weather.data.fetchedAt).toLocaleTimeString(getLanguage(), {
+                        hour: settings.timeFormat === '24h' ? '2-digit' : 'numeric',
+                        minute: '2-digit',
+                        hour12: settings.timeFormat !== '24h',
+                      }),
+                    )}
                   </Text>
                 </View>
               </Reveal>
@@ -1178,6 +1261,7 @@ export function HomeScreen() {
           <Pressable
             onPress={() => setSearchOpen(true)}
             accessibilityRole="button"
+            accessibilityLabel={t('home_choose_city')}
             style={({ pressed }) => [
               styles.pickButton,
               { backgroundColor: theme.chipBg, opacity: pressed ? 0.7 : 1 },
@@ -1185,7 +1269,24 @@ export function HomeScreen() {
           >
             <SearchIcon size={17} color={theme.textPrimary} strokeWidth={2.4} />
             <Text style={[styles.pickButtonText, { color: theme.textPrimary }]}>
-              Choose a city
+              {t('home_choose_city')}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              haptics.light();
+              void useDeviceLocation();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t('ob2_loc_device')}
+            style={({ pressed }) => [
+              styles.pickButton,
+              { backgroundColor: theme.chipBg, opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <LocateFixed size={17} color={theme.textPrimary} strokeWidth={2.4} />
+            <Text style={[styles.pickButtonText, { color: theme.textPrimary }]}>
+              {t('ob2_loc_device')}
             </Text>
           </Pressable>
         </View>
@@ -1211,12 +1312,37 @@ export function HomeScreen() {
         primaryTemp={weather.data?.current.temperature ?? null}
         lastUpdated={weather.data?.fetchedAt ?? null}
         accuracyHistory={providerStatus.history}
+        onOpenDashboard={() => {
+          setSettingsOpen(false);
+          setDashboardOpen(true);
+        }}
+        onRestartSetup={() => {
+          setSettingsOpen(false);
+          onboarding.restart();
+        }}
       />
 
-      <OnboardingSheet
+      <OnboardingFlow
         theme={theme}
         visible={onboarding.done === false}
-        onComplete={onboarding.complete}
+        settings={settings}
+        onUpdate={updateSettings}
+        onFinish={onboarding.complete}
+        onPickLocation={selectLocation}
+        onUseDeviceLocation={useDeviceLocation}
+        locationName={active?.name ?? null}
+      />
+
+      <DashboardEditor
+        theme={theme}
+        visible={dashboardOpen}
+        onClose={() => setDashboardOpen(false)}
+        state={{
+          sectionOrder: settings.sectionOrder,
+          detailOrder: settings.detailOrder,
+          hidden: settings.hiddenTiles ?? [],
+        }}
+        onChange={(patch) => updateSettings(patch)}
       />
 
       <AlertsScreen
@@ -1451,6 +1577,33 @@ const styles = StyleSheet.create({
     fontFamily: F.medium,
     marginTop: 2,
   },
+  customizeChip: {
+    alignSelf: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    minHeight: 38,
+    maxWidth: '80%',
+  },
+  customizeChipText: {
+    fontSize: 12,
+    fontFamily: F.medium,
+    flexShrink: 1,
+  },
+  emptyCards: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
+  },
+  emptyCardsTexts: { flex: 1, gap: 3 },
+  emptyCardsTitle: { fontSize: 15, fontFamily: F.semibold },
+  emptyCardsBody: { fontSize: 12.5, lineHeight: 18, fontFamily: F.regular },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',

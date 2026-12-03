@@ -103,7 +103,7 @@ export function ShareCard({ theme, data, conditionLabel, cardRef }: ShareCardPro
           </View>
         ) : null}
 
-        <Text style={styles.credit}>MU Weather · data by Open-Meteo</Text>
+        <Text style={styles.credit}>{t('share_credit')}</Text>
       </LinearGradient>
     </View>
   );

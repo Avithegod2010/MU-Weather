@@ -56,18 +56,37 @@ import {
   Sunrise,
   Star,
   Play,
+  Search,
+  X,
+  RotateCcw,
+  GripVertical,
+  SlidersHorizontal,
+  Users,
+  Send,
+  Bug,
+  Lightbulb,
+  MessageCircle,
+  Code,
+  Globe,
+  ExternalLink,
+  Share as ShareIcon,
 } from '../utils/uiIcons';
 import type { LucideIcon } from 'lucide-react-native';
 import appJson from '../app.json';
+import { ActivityIndicator, Linking, Share as RNShare, TextInput } from 'react-native';
+import { effectiveLanguage } from '../hooks/useSettings';
+import type { AppUpdateState } from '../hooks/useAppUpdate';
+import { PACKAGE_NAME } from '../hooks/useAppUpdate';
+import { RELEASES_PAGE } from '../utils/appUpdate';
+import { openInstallPermissionSettings } from '../utils/installUpdate';
 import { Overlay } from './Overlay';
 import { haptics } from '../utils/haptics';
 import { cancelDigest, type AccuracyEntry } from '../hooks/useDigest';
 import type { AppSettings } from '../hooks/useSettings';
 import { DETAIL_ANIM_OPTIONS } from '../utils/detailAnimations';
-import { TILE_GROUPS } from '../config/tiles';
 import { BACKGROUND_OPTIONS } from '../config/backgrounds';
 import { COLOR_THEMES } from '../config/colorThemes';
-import { LANGUAGES, t, type StringKey } from '../utils/i18n';
+import { getLanguage, LANGUAGES, t, type StringKey } from '../utils/i18n';
 import { MODEL_KEYS, MODEL_LABELS } from '../api/providers';
 import { formatClockParts } from '../utils/format';
 import { exportSettings, importSettings } from '../utils/backup';
@@ -77,42 +96,6 @@ import { LocalQualityDataManager } from './LocalQualityDataManager';
 import type { ProviderCheck } from '../api/providers';
 import type { AppTheme } from '../theme/palettes';
 
-/** Every adjust-tiles label, translated. */
-const TILE_LABEL_KEYS: Record<string, StringKey> = {
-  wind: 'tile_wind',
-  aqi: 'tile_aqi',
-  uv: 'tile_uv',
-  humidity: 'tile_humidity',
-  visibility: 'tile_visibility',
-  pressure: 'tile_pressure',
-  precipitation: 'tile_precipitation',
-  rainToday: 'tile_raintoday',
-  moon: 'tile_moon',
-  health: 'tile_health',
-  pollen: 'tile_pollen',
-  snow: 'tile_snow',
-  graphs: 'tile_graphs',
-  sunTwilight: 'tile_sun_twilight',
-  journal: 'tile_journal',
-  yearReview: 'tile_yearreview',
-  highlights: 'tile_highlights',
-  nowcast: 'tile_nowcast',
-  rainChart: 'tile_rainchart',
-  hourly: 'tile_hourly',
-  daily: 'tile_daily',
-  trend: 'tile_trend',
-  pastWeek: 'tile_pastweek',
-  climate: 'tile_climate',
-  onThisDay: 'tile_onthisday',
-  warnings: 'tile_warnings',
-  activity: 'tile_activity',
-  tripPlanner: 'tile_trip',
-  calendar: 'tile_calendar',
-  marine: 'tile_marine',
-  aurora: 'tile_aurora',
-  bestWindow: 'tile_best_window',
-  records: 'tile_records',
-};
 
 /**
  * One-tap unit profiles for Settings -> Units. The individual toggles below
@@ -148,6 +131,12 @@ interface SettingsSheetProps {
   primaryTemp: number | null;
   lastUpdated: number | null;
   accuracyHistory: AccuracyEntry[];
+  /** Opens the full-screen dashboard editor (the old "Adjust tiles" list). */
+  onOpenDashboard: () => void;
+  /** Reopens the first-launch setup flow. */
+  onRestartSetup: () => void;
+  /** In-app update state, owned by the screen so a launch check can run headless. */
+  update?: AppUpdateState;
 }
 
 async function ensureNotificationPermission(): Promise<boolean> {
@@ -157,47 +146,61 @@ async function ensureNotificationPermission(): Promise<boolean> {
   return requested === 'granted';
 }
 
-type SheetView = 'main' | 'sources' | 'tiles' | 'language' | 'about';
+type SheetView = 'main' | 'sources' | 'language' | 'about' | 'community';
+
+/** Everything the community screen links to. Kept in one place so the URLs are auditable. */
+const COMMUNITY_LINKS = {
+  telegram: 'https://t.me/avithegod_github',
+  newBug: 'https://github.com/Avithegod2010/MU-Weather/issues/new?labels=bug&title=%5BBug%5D%20',
+  newFeature:
+    'https://github.com/Avithegod2010/MU-Weather/issues/new?labels=enhancement&title=%5BFeature%5D%20',
+  issues: 'https://github.com/Avithegod2010/MU-Weather/issues',
+  repo: 'https://github.com/Avithegod2010/MU-Weather',
+  profile: 'https://github.com/Avithegod2010?tab=repositories',
+  appLink: 'https://github.com/Avithegod2010/MU-Weather/releases/latest',
+} as const;
 
 /** App version shown in the About view (kept in sync with app.json). */
 const APP_VERSION: string = appJson.expo.version;
 
-const TILE_ICONS: Record<string, LucideIcon> = {
-  highlights: Zap,
-  nowcast: Radar,
-  rainChart: Droplet,
-  hourly: Clock,
-  daily: CalendarDays,
-  trend: TrendingUp,
-  activity: Footprints,
-  calendar: CloudSun,
-  marine: Sailboat,
-  // ── bot2: aurora + alerts + wear ──
-  aurora: Sparkles,
-  bestWindow: Clock,
-  wind: Wind,
-  aqi: Gauge,
-  uv: Sun,
-  humidity: Droplets,
-  visibility: Eye,
-  pressure: Gauge,
-  precipitation: Umbrella,
-  rainToday: Droplets,
-  moon: MoonIcon,
-  health: HeartPulse,
-  pollen: Flower2,
-  snow: Snowflake,
-  graphs: TrendingUp,
-  sunTwilight: Sunrise,
-  pastWeek: Clock3,
-  tripPlanner: Luggage,
-  climate: Thermometer,
-  onThisDay: CalendarDays,
-  warnings: TriangleAlert,
-  journal: Thermometer,
-  yearReview: CalendarDays,
-  records: Star,
-};
+/**
+ * What the settings search can find. The label is always translated, so the
+ * search works in the user's own language; the aliases add English terms (and
+ * the everyday synonym users reach for) on top.
+ */
+interface SettingsSearchEntry {
+  key: string;
+  labelKey: StringKey;
+  aliases: string[];
+  target: SheetView | 'dashboard' | 'feedback' | 'setup';
+  Icon: LucideIcon;
+}
+
+const SETTINGS_SEARCH: SettingsSearchEntry[] = [
+  { key: 'language', labelKey: 's_language', aliases: ['language', 'locale'], target: 'language', Icon: Languages },
+  { key: 'systemLang', labelKey: 's_language_system', aliases: ['system language', 'device language'], target: 'language', Icon: SlidersHorizontal },
+  { key: 'dashboard', labelKey: 'dash_edit', aliases: ['cards', 'arrange', 'order', 'layout', 'dashboard', 'widgets'], target: 'dashboard', Icon: LayoutGrid },
+  { key: 'units', labelKey: 's_unit_presets', aliases: ['units', 'metric', 'imperial'], target: 'main', Icon: Gauge },
+  { key: 'temperature', labelKey: 's_temp', aliases: ['temperature', 'celsius', 'fahrenheit'], target: 'main', Icon: Thermometer },
+  { key: 'wind', labelKey: 's_wind', aliases: ['wind', 'beaufort'], target: 'main', Icon: Wind },
+  { key: 'pressure', labelKey: 's_pressure', aliases: ['pressure', 'barometer'], target: 'main', Icon: Gauge },
+  { key: 'clock', labelKey: 's_clock', aliases: ['clock', 'time format'], target: 'main', Icon: Clock },
+  { key: 'theme', labelKey: 's_theme', aliases: ['theme', 'dark', 'light', 'colour', 'color'], target: 'main', Icon: Palette },
+  { key: 'density', labelKey: 's_density', aliases: ['density', 'compact'], target: 'main', Icon: Rows3 },
+  { key: 'haptics', labelKey: 's_haptics', aliases: ['haptics', 'vibration'], target: 'main', Icon: Vibrate },
+  { key: 'notifications', labelKey: 's_bgalerts', aliases: ['notifications', 'alerts', 'background'], target: 'main', Icon: Bell },
+  { key: 'digest', labelKey: 's_digest', aliases: ['digest', 'daily summary'], target: 'main', Icon: Sun },
+  { key: 'quiet', labelKey: 's_quiet_hours', aliases: ['quiet hours', 'silent'], target: 'main', Icon: Bell },
+  { key: 'custom', labelKey: 's_custom_alerts', aliases: ['custom alert', 'rule'], target: 'main', Icon: Zap },
+  { key: 'sunrise', labelKey: 's_sunrise_alarm', aliases: ['sunrise', 'alarm', 'wake'], target: 'main', Icon: Sunrise },
+  { key: 'sources', labelKey: 's_sources', aliases: ['sources', 'data', 'providers'], target: 'sources', Icon: Database },
+  { key: 'about', labelKey: 'about_title', aliases: ['about', 'version', 'privacy'], target: 'about', Icon: Info },
+  { key: 'translation', labelKey: 'tf_title', aliases: ['translation', 'translate', 'language error'], target: 'feedback', Icon: Languages },
+  { key: 'community', labelKey: 'community_title', aliases: ['community', 'support', 'telegram', 'feedback', 'contact', 'bug', 'feature'], target: 'community', Icon: Users },
+  { key: 'updates', labelKey: 'update_sec', aliases: ['update', 'upgrade', 'version', 'release'], target: 'main', Icon: Download },
+  { key: 'setup', labelKey: 'ob2_restart', aliases: ['setup', 'onboarding', 'first launch'], target: 'setup', Icon: RotateCcw },
+];
+
 
 interface SegmentedOption {
   value: string;
@@ -279,10 +282,199 @@ export function SettingsSheet({
   primaryTemp,
   lastUpdated,
   accuracyHistory,
+  onOpenDashboard,
+  onRestartSetup,
+  update,
 }: SettingsSheetProps) {
   const inputColor = theme.isLight ? '#1C2431' : '#FFFFFF';
   const [view, setView] = useState<SheetView>('main');
+  const [settingsQuery, setSettingsQuery] = useState('');
+  const [reportProblem, setReportProblem] = useState(false);
+  const [linkProblem, setLinkProblem] = useState(false);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
+
+  /** Lower-cased query, so matching is cheap and case-insensitive. */
+  const settingsRank = settingsQuery.trim().toLowerCase();
+  const settingsMatches =
+    settingsRank.length > 0
+      ? SETTINGS_SEARCH.filter((entry) => {
+          const label = t(entry.labelKey).toLowerCase();
+          return (
+            label.includes(settingsRank) ||
+            entry.aliases.some((alias) => alias.includes(settingsRank))
+          );
+        })
+      : [];
+
+  /**
+   * Opens a GitHub issue with the language and version filled in. Free, no
+   * backend, and the user sees exactly what will be posted before sending.
+   */
+  const reportTranslation = async () => {
+    const languageName =
+      LANGUAGES.find((option) => option.key === effectiveLanguage(settings))?.name ?? 'English';
+    const body = [
+      `Language: ${languageName} (${effectiveLanguage(settings)})`,
+      `App version: ${APP_VERSION}`,
+      '',
+      'What is wrong or missing?',
+      '',
+    ].join('\n');
+    const url = `https://github.com/Avithegod2010/MU-Weather/issues/new?title=${encodeURIComponent(
+      `[Translation] ${languageName}`,
+    )}&body=${encodeURIComponent(body)}`;
+    try {
+      await Linking.openURL(url);
+      setReportProblem(false);
+    } catch {
+      setReportProblem(true);
+    }
+  };
+
+  const runSearchEntry = (entry: SettingsSearchEntry) => {
+    haptics.select();
+    setSettingsQuery('');
+    if (entry.target === 'dashboard') {
+      onOpenDashboard();
+      return;
+    }
+    if (entry.target === 'setup') {
+      onRestartSetup();
+      return;
+    }
+    if (entry.target === 'feedback') {
+      void reportTranslation();
+      return;
+    }
+    setView(entry.target);
+  };
+
+  /**
+   * Opens a web destination, and says so when there is nothing to open it with.
+   * `Linking.openURL` rejects on a device with no browser instead of failing
+   * silently, so the community screen would otherwise look broken.
+   */
+  const openLink = async (url: string) => {
+    haptics.select();
+    try {
+      await Linking.openURL(url);
+      setLinkProblem(false);
+    } catch {
+      setLinkProblem(true);
+    }
+  };
+
+  const shareApp = async () => {
+    haptics.select();
+    try {
+      await RNShare.share({ message: `MU Weather - ${COMMUNITY_LINKS.appLink}` });
+    } catch {
+      // Dismissing the share sheet is not an error.
+    }
+  };
+
+  /**
+   * Copy and behaviour of the update row. One place, so the title, the hint and
+   * what a tap does can never disagree - a row that says "Version 2.0 is
+   * available" must install, not re-check.
+   */
+  const updateRow = (() => {
+    const status = update?.status;
+    if (!status) {
+      return {
+        title: t('update_check'),
+        subtitle: t('update_check_sub').replace('{v}', APP_VERSION),
+        busy: false,
+        onPress: () => undefined,
+      };
+    }
+    switch (status.kind) {
+      case 'checking':
+        return { title: t('update_checking'), subtitle: '', busy: true, onPress: () => undefined };
+      case 'downloading':
+        return {
+          title: t('update_check'),
+          subtitle: t('update_downloading').replace('{n}', String(Math.round(status.progress * 100))),
+          busy: true,
+          onPress: () => undefined,
+        };
+      case 'available':
+        return {
+          title: t('update_available').replace('{v}', status.info.version),
+          subtitle: t('update_available_sub'),
+          busy: false,
+          onPress: () => void update?.install(),
+        };
+      case 'current':
+        return {
+          title: t('update_current'),
+          subtitle: t('update_current_sub').replace(
+            '{time}',
+            new Date(status.checkedAt).toLocaleTimeString(getLanguage(), {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+          ),
+          busy: false,
+          onPress: () => void update?.check(),
+        };
+      case 'error': {
+        const key =
+          status.reason === 'offline'
+            ? 'update_err_offline'
+            : status.reason === 'http'
+              ? 'update_err_http'
+              : status.reason === 'shape'
+                ? 'update_err_shape'
+                : status.reason === 'permission'
+                  ? 'update_err_permission'
+                  : 'update_err_download';
+        return {
+          title: t('update_check'),
+          subtitle: t(key),
+          busy: false,
+          onPress: () => void openLink(RELEASES_PAGE),
+        };
+      }
+      default:
+        return {
+          title: t('update_check'),
+          subtitle: t('update_check_sub').replace('{v}', update?.currentVersion ?? APP_VERSION),
+          busy: false,
+          onPress: () => void update?.check(),
+        };
+    }
+  })();
+
+  /** One row of the community screen: icon, title, subtitle, chevron. */
+  const renderCommunityRow = (
+    key: string,
+    Icon: LucideIcon,
+    titleKey: StringKey,
+    subKey: StringKey,
+    action: () => void,
+  ) => (
+    <Pressable
+      key={key}
+      onPress={action}
+      accessibilityRole="button"
+      accessibilityLabel={`${t(titleKey)}. ${t(subKey)}`}
+      style={({ pressed }) => [
+        styles.row,
+        { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+        pressed && { opacity: 0.75 },
+      ]}
+    >
+      <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+        <Icon size={20} color={theme.textPrimary} strokeWidth={2} />
+      </View>
+      <View style={styles.rowTexts}>
+        <Text style={[styles.rowTitle, { color: inputColor }]}>{t(titleKey)}</Text>
+        <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>{t(subKey)}</Text>
+      </View>
+      <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
+    </Pressable>
+  );
   const [exportTemperature, setExportTemperature] = useState(true);
   const [exportPrecipitation, setExportPrecipitation] = useState(true);
   /** One preview player at a time; released when the next tone plays. */
@@ -437,8 +629,8 @@ export function SettingsSheet({
               ? t('about_title')
               : view === 'sources'
                 ? t('s_sources')
-                : view === 'tiles'
-                  ? t('s_adjust')
+                : view === 'community'
+                  ? t('community_title')
                   : t('s_language')}
           </Text>
         </View>
@@ -451,6 +643,73 @@ export function SettingsSheet({
           showsVerticalScrollIndicator={false}
           nestedScrollEnabled
         >
+          <View style={[styles.searchRow, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <Search size={17} color={theme.textTertiary} strokeWidth={2.2} />
+            <TextInput
+              value={settingsQuery}
+              onChangeText={setSettingsQuery}
+              placeholder={t('ss_placeholder')}
+              placeholderTextColor={theme.textTertiary}
+              accessibilityLabel={t('ss_placeholder')}
+              style={[styles.searchInput, { color: inputColor }]}
+              autoCorrect={false}
+              returnKeyType="search"
+            />
+            {settingsQuery.length > 0 ? (
+              <Pressable
+                onPress={() => setSettingsQuery('')}
+                accessibilityRole="button"
+                accessibilityLabel={t('ss_clear')}
+                hitSlop={8}
+              >
+                <X size={16} color={theme.textTertiary} strokeWidth={2.4} />
+              </Pressable>
+            ) : null}
+          </View>
+
+          {settingsRank.length > 0 ? (
+            settingsMatches.length > 0 ? (
+              <>
+                <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+                  {t('ss_results')}
+                </Text>
+                {settingsMatches.map((entry) => {
+                  const EntryIcon = entry.Icon;
+                  return (
+                    <Pressable
+                      key={entry.key}
+                      onPress={() => runSearchEntry(entry)}
+                      accessibilityRole="button"
+                      accessibilityLabel={t(entry.labelKey)}
+                      style={({ pressed }) => [
+                        styles.row,
+                        { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+                        pressed && { opacity: 0.75 },
+                      ]}
+                    >
+                      <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+                        <EntryIcon size={20} color={theme.textPrimary} strokeWidth={2} />
+                      </View>
+                      <View style={styles.rowTexts}>
+                        <Text style={[styles.rowTitle, { color: inputColor }]}>
+                          {t(entry.labelKey)}
+                        </Text>
+                      </View>
+                      <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
+                    </Pressable>
+                  );
+                })}
+              </>
+            ) : (
+              <View style={[styles.noteCard, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+                <Search size={16} color={theme.textSecondary} strokeWidth={2.2} />
+                <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+                  {t('ss_none').replace('{q}', settingsQuery.trim())} {t('ss_none_hint')}
+                </Text>
+              </View>
+            )
+          ) : null}
+
           <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>{t('s_sec_feedback')}</Text>
           <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
             <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
@@ -797,9 +1056,10 @@ export function SettingsSheet({
           <Pressable
             onPress={() => {
               haptics.select();
-              setView('tiles');
+              onOpenDashboard();
             }}
             accessibilityRole="button"
+            accessibilityLabel={`${t('dash_edit')}. ${t('dash_intro')}`}
             style={({ pressed }) => [
               styles.row,
               { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
@@ -810,9 +1070,9 @@ export function SettingsSheet({
               <LayoutGrid size={20} color={theme.textPrimary} strokeWidth={2} />
             </View>
             <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_adjust')}</Text>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('dash_edit')}</Text>
               <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_adjust_sub')}
+                {t('dash_intro')}
               </Text>
             </View>
             <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
@@ -1082,11 +1342,39 @@ export function SettingsSheet({
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_language')}</Text>
               <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {LANGUAGES.find((l) => l.key === settings.language)?.native ?? 'English'}
+                {LANGUAGES.find(
+                  (l) => l.key === (settings.languageFollowsSystem ? effectiveLanguage(settings) : settings.language),
+                )?.native ?? 'English'}
               </Text>
             </View>
             <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
           </Pressable>
+          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <SlidersHorizontal size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_language_system')}</Text>
+              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                {t('s_language_system_sub')}
+              </Text>
+            </View>
+            <SlidingSwitch theme={theme}
+              accessibilityLabel={t('s_language_system')}
+              value={ready ? settings.languageFollowsSystem : false}
+              onValueChange={(value) => {
+                if (value) {
+                  haptics.success();
+                } else {
+                  haptics.light();
+                }
+                onUpdate({ languageFollowsSystem: value });
+              }}
+              trackColor={{ true: theme.accent, false: theme.trackColor }}
+              thumbColor={settings.languageFollowsSystem ? '#FFFFFF' : theme.textTertiary}
+              ios_backgroundColor={theme.trackColor}
+            />
+          </View>
           <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
             <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
               <Gauge size={20} color={theme.textPrimary} strokeWidth={2} />
@@ -1332,6 +1620,137 @@ export function SettingsSheet({
             <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
           </Pressable>
 
+          <Pressable
+            onPress={() => {
+              haptics.select();
+              setView('community');
+            }}            accessibilityRole="button"
+            accessibilityLabel={`${t('community_title')}. ${t('community_sub')}`}
+            style={({ pressed }) => [
+              styles.row,
+              { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <Users size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('community_title')}</Text>
+              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                {t('community_sub')}
+              </Text>
+            </View>
+            <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              haptics.select();
+              onRestartSetup();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('ob2_restart')}. ${t('ob2_restart_sub')}`}
+            style={({ pressed }) => [
+              styles.row,
+              { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <RotateCcw size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('ob2_restart')}</Text>
+              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                {t('ob2_restart_sub')}
+              </Text>
+            </View>
+            <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
+          </Pressable>
+
+          <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>{t('update_sec')}</Text>
+          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <RefreshCw size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('update_auto')}</Text>
+              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                {t('update_auto_sub')}
+              </Text>
+            </View>
+            <SlidingSwitch theme={theme}
+              accessibilityLabel={t('update_auto')}
+              value={ready ? settings.autoUpdateCheck : false}
+              onValueChange={(value) => {
+                if (value) {
+                  haptics.success();
+                } else {
+                  haptics.light();
+                }
+                onUpdate({ autoUpdateCheck: value });
+              }}
+              trackColor={{ true: theme.accent, false: theme.trackColor }}
+              thumbColor={settings.autoUpdateCheck ? '#FFFFFF' : theme.textTertiary}
+              ios_backgroundColor={theme.trackColor}
+            />
+          </View>
+          <Pressable
+            onPress={updateRow.onPress}
+            disabled={updateRow.busy}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: updateRow.busy, busy: updateRow.busy }}
+            accessibilityLabel={`${updateRow.title}. ${updateRow.subtitle}`}
+            style={({ pressed }) => [
+              styles.row,
+              { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <Download size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{updateRow.title}</Text>
+              {updateRow.subtitle ? (
+                <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                  {updateRow.subtitle}
+                </Text>
+              ) : null}
+            </View>
+            {updateRow.busy ? (
+              <ActivityIndicator size="small" color={theme.textSecondary} />
+            ) : (
+              <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
+            )}
+          </Pressable>
+          {update?.status.kind === 'error' && update.status.reason === 'permission' ? (
+            <Pressable
+              onPress={() => {
+                haptics.select();
+                void openInstallPermissionSettings(PACKAGE_NAME);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('update_install_permission')}
+              style={({ pressed }) => [
+                styles.row,
+                { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+                pressed && { opacity: 0.75 },
+              ]}
+            >
+              <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+                <ExternalLink size={20} color={theme.textPrimary} strokeWidth={2} />
+              </View>
+              <View style={styles.rowTexts}>
+                <Text style={[styles.rowTitle, { color: inputColor }]}>
+                  {t('update_install_permission')}
+                </Text>
+              </View>
+              <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
+            </Pressable>
+          ) : null}
+
           <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>
             {t('backup_section')}
           </Text>
@@ -1545,65 +1964,6 @@ export function SettingsSheet({
                 </Text>
               </View>
             </>
-          ) : view === 'tiles' ? (
-            <>
-              <Text style={[styles.intro, { color: theme.textSecondary }]}>
-                {t('s_tiles_intro')}
-              </Text>
-              {TILE_GROUPS.map((group) => (
-                <View key={group.title}>
-                  <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>
-                    {t(group.title === 'Main sections' ? 'tile_group_main' : 'tile_group_detail')}
-                  </Text>
-                  {group.tiles.map((tile) => {
-                    const TileIcon = TILE_ICONS[tile.key] ?? Sparkles;
-                    const visible = !(settings.hiddenTiles ?? []).includes(tile.key);
-                    return (
-                      <View
-                        key={tile.key}
-                        style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}
-                      >
-                        <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-                          <TileIcon size={20} color={theme.textPrimary} strokeWidth={2} />
-                        </View>
-                        <View style={styles.rowTexts}>
-                          <Text style={[styles.rowTitle, { color: inputColor }]}>
-                            {t(TILE_LABEL_KEYS[tile.key])}
-                          </Text>
-                        </View>
-                        <SlidingSwitch theme={theme}
-                          accessibilityLabel={t(TILE_LABEL_KEYS[tile.key])}
-                          value={ready ? visible : true}
-                          onValueChange={(value) => {
-                            if (value) {
-                              haptics.success();
-                            } else {
-                              haptics.light();
-                            }
-                            const next = new Set(settings.hiddenTiles ?? []);
-                            if (value) {
-                              next.delete(tile.key);
-                            } else {
-                              next.add(tile.key);
-                            }
-                            onUpdate({ hiddenTiles: Array.from(next) });
-                          }}
-                          trackColor={{ true: theme.accent, false: theme.trackColor }}
-                          thumbColor={visible ? '#FFFFFF' : theme.textTertiary}
-                          ios_backgroundColor={theme.trackColor}
-                        />
-                      </View>
-                    );
-                  })}
-                </View>
-              ))}
-              <View style={[styles.noteCard, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-                <Info size={16} color={theme.textSecondary} strokeWidth={2.2} />
-                <Text style={[styles.noteText, { color: theme.textSecondary }]}>
-                  {t('s_tiles_note')}
-                </Text>
-              </View>
-            </>
           ) : view === 'about' ? (
             <>
               <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
@@ -1635,6 +1995,92 @@ export function SettingsSheet({
                   {t('about_license_note')}
                 </Text>
               </View>
+            </>
+          ) : view === 'community' ? (
+            <>
+              <View
+                style={[
+                  styles.communityHero,
+                  { backgroundColor: theme.chipBg, borderColor: theme.cardBorder },
+                ]}
+              >
+                <Users size={30} color={theme.accent} strokeWidth={1.9} />
+                <Text style={[styles.communityHeroTitle, { color: inputColor }]}>
+                  {t('community_hero_title')}
+                </Text>
+                <Text style={[styles.communityHeroBody, { color: theme.textSecondary }]}>
+                  {t('community_hero_body')}
+                </Text>
+                <Pressable
+                  onPress={() => void openLink(COMMUNITY_LINKS.telegram)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('community_telegram_cta')}
+                  style={({ pressed }) => [
+                    styles.communityCta,
+                    { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+                  ]}
+                >
+                  <Send size={17} color={theme.isLight ? '#FFFFFF' : '#0A122B'} strokeWidth={2.3} />
+                  <Text
+                    style={[
+                      styles.communityCtaText,
+                      { color: theme.isLight ? '#FFFFFF' : '#0A122B' },
+                    ]}
+                  >
+                    {t('community_telegram_cta')}
+                  </Text>
+                </Pressable>
+              </View>
+
+              <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+                {t('community_sec_feedback')}
+              </Text>
+              {renderCommunityRow('bug', Bug, 'community_bug', 'community_bug_sub', () =>
+                void openLink(COMMUNITY_LINKS.newBug),
+              )}
+              {renderCommunityRow('feature', Lightbulb, 'community_feature', 'community_feature_sub', () =>
+                void openLink(COMMUNITY_LINKS.newFeature),
+              )}
+              {renderCommunityRow('contact', Send, 'community_contact', 'community_contact_sub', () =>
+                void openLink(COMMUNITY_LINKS.telegram),
+              )}
+              {renderCommunityRow('ask', MessageCircle, 'community_ask', 'community_ask_sub', () =>
+                void openLink(COMMUNITY_LINKS.issues),
+              )}
+              {renderCommunityRow('translation', Languages, 'tf_title', 'tf_sub', () =>
+                void reportTranslation(),
+              )}
+
+              <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+                {t('community_sec_support')}
+              </Text>
+              {renderCommunityRow('star', Star, 'community_star', 'community_star_sub', () =>
+                void openLink(COMMUNITY_LINKS.repo),
+              )}
+              {renderCommunityRow('source', Code, 'community_source', 'community_source_sub', () =>
+                void openLink(COMMUNITY_LINKS.repo),
+              )}
+              {renderCommunityRow('more', Globe, 'community_more', 'community_more_sub', () =>
+                void openLink(COMMUNITY_LINKS.profile),
+              )}
+              {renderCommunityRow('share', ShareIcon, 'community_share', 'community_share_sub', () =>
+                void shareApp(),
+              )}
+
+              <View style={[styles.noteCard, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+                <Info size={16} color={theme.textSecondary} strokeWidth={2.2} />
+                <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+                  {linkProblem
+                    ? t('community_open_failed')
+                    : reportProblem
+                      ? t('tf_unavailable')
+                      : t('tf_note')}
+                </Text>
+              </View>
+
+              <Text style={[styles.communityFooter, { color: theme.textTertiary }]}>
+                {t('community_footer')}
+              </Text>
             </>
           ) : (
             <>
@@ -2031,5 +2477,62 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12.5,
     lineHeight: 18,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    minHeight: 46,
+    marginBottom: 4,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14.5,
+    fontFamily: F.regular,
+    paddingVertical: 10,
+  },
+  communityHero: {
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 18,
+    marginBottom: 6,
+    gap: 6,
+  },
+  communityHeroTitle: {
+    fontSize: 20,
+    lineHeight: 26,
+    fontFamily: F.semibold,
+    marginTop: 6,
+  },
+  communityHeroBody: {
+    fontSize: 13.5,
+    lineHeight: 19,
+    fontFamily: F.regular,
+    marginBottom: 10,
+  },
+  communityCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    minHeight: 48,
+  },
+  communityCtaText: {
+    fontSize: 15,
+    fontFamily: F.semibold,
+    flexShrink: 1,
+  },
+  communityFooter: {
+    fontSize: 11.5,
+    fontFamily: F.regular,
+    textAlign: 'center',
+    marginTop: 18,
+    marginBottom: 6,
   },
 });

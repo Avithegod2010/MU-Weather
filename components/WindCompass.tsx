@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { t } from '../utils/i18n';
 import { F } from '../theme/typography';
 import { StyleSheet, Text, View } from 'react-native';
 import { Canvas } from '@shopify/react-native-skia';
@@ -59,7 +60,7 @@ export function WindCompass({ theme, speed, gusts, direction }: WindCompassProps
         {windUnitLabel()} · {compassLabel(direction)}
       </Text>
       <Text style={[styles.gusts, { color: theme.textTertiary }]}>
-        Gusts up to {Math.round(convertWind(gusts))} {windUnitLabel()}
+        {t('wind_gusts_up_to').replace('{v}', String(Math.round(convertWind(gusts))))} {windUnitLabel()}
       </Text>
     </View>
   );

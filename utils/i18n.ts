@@ -71,6 +71,38 @@ export function getLanguage(): LanguageKey {
   return currentLang;
 }
 
+const LANGUAGE_KEYS = new Set<string>(LANGUAGES.map((option) => option.key));
+
+/**
+ * The device's preferred language, when the app ships a catalog for it.
+ *
+ * Reads the locale through Intl, which Hermes provides, so following the
+ * system language costs no native dependency and no extra permission. Returns
+ * null when the locale is unknown or unsupported - callers then keep the
+ * user's explicit pick rather than forcing English.
+ */
+export function resolveSystemLanguage(): LanguageKey | null {
+  let locale: string | null = null;
+  try {
+    const resolved = new Intl.DateTimeFormat().resolvedOptions().locale;
+    if (typeof resolved === 'string' && resolved.length >= 2) locale = resolved;
+  } catch {
+    locale = null;
+  }
+  return languageFromLocale(locale);
+}
+
+/**
+ * Maps a BCP-47 tag to a shipped catalog, keeping only the primary subtag:
+ * `ru-RU` and `ru_BY` both resolve to `ru`. Anything the app does not ship is
+ * reported as null so callers keep the user's explicit choice.
+ */
+export function languageFromLocale(locale: string | null): LanguageKey | null {
+  if (!locale) return null;
+  const primary = locale.toLowerCase().split(/[-_]/)[0];
+  return LANGUAGE_KEYS.has(primary) ? (primary as LanguageKey) : null;
+}
+
 /**
  * Shared fallback chain: requested language → English → the key itself.
  * Takes a plain string so the runtime-built helpers below can use it;

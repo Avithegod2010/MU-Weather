@@ -26,7 +26,7 @@ export function CalendarCard({ theme, state, data, onEnable }: CalendarCardProps
       {state.status === 'denied' || state.status === 'idle' ? (
         <View style={styles.stack}>
           <Text style={[styles.message, { color: theme.textSecondary }]}>
-            See the forecast for your upcoming events. Calendar access stays on your device.
+            {t('cal_optin_body')}
           </Text>
           <Pressable
             onPress={() => {
@@ -48,7 +48,7 @@ export function CalendarCard({ theme, state, data, onEnable }: CalendarCardProps
         <Text style={[styles.message, { color: theme.textTertiary }]}>{t('cal_reading')}</Text>
       ) : state.status === 'empty' ? (
         <Text style={[styles.message, { color: theme.textTertiary }]}>
-          No events in the next 7 days.
+          {t('cal_no_events')}
         </Text>
       ) : (
         <View style={styles.stack}>

@@ -195,7 +195,7 @@ export function MapScreen({ theme, location, visible, onClose, onOpenRadar }: Ma
       </View>
 
       <Text style={[styles.caption, { color: theme.textTertiary }]}>
-        Interactive radar · pinch & drag to explore anywhere on Earth
+        {t('map_radar_hint')}
       </Text>
     </Animated.View>
   );
