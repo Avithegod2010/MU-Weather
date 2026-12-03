@@ -58,6 +58,8 @@ import type { YearAgoState } from '../hooks/useYearAgo';
 import type { PollenInfo , AqiInfo, CurrentConditions, DayPoint, GeoLocation, HourPoint } from '../api/types';
 import { peakCape } from '../utils/storm';
 import { DEFAULT_DETAIL_ORDER, isCardVisible } from '../config/dashboard';
+import { useResponsive } from '../hooks/useResponsive';
+import { seriesColor } from '../theme/tokens';
 
 const POLLEN_TYPES: { key: keyof PollenInfo; label: string }[] = [
   { key: 'grass', label: 'Grass' },
@@ -67,6 +69,21 @@ const POLLEN_TYPES: { key: keyof PollenInfo; label: string }[] = [
   { key: 'olive', label: 'Olive' },
   { key: 'ragweed', label: 'Ragweed' },
 ];
+
+/** Row gap of the detail grid in dp; must match `styles.grid.gap`. */
+const GRID_GAP = 12;
+/**
+ * `flexBasis` for one card in a `columns`-wide grid.
+ *
+ * The row wraps, so N basis widths plus the (N-1) gaps have to fit inside 100%
+ * or the last card drops to its own line. Each gap is charged 2.4% of the row
+ * (a 12 dp gap on a ~500 dp row) and 1.6% is left as an inset for rounding.
+ * Two columns reproduce the 47.2% this grid shipped with.
+ */
+function cardBasis(columns: number): `${number}%` {
+  const basis = (100 - (columns - 1) * 2.4) / columns - 1.6;
+  return `${basis.toFixed(1)}%` as `${number}%`;
+}
 
 interface DetailCardsProps {
   onOpenTopic?: (topic: string) => void;
@@ -103,6 +120,12 @@ export function DetailCards({
   detailOrder,
 }: DetailCardsProps) {
   const show = (key: string) => isCardVisible(hiddenTiles ?? [], key);
+  const { gridColumns } = useResponsive();
+  // Phones stay two-up; tablets and landscape get 3–4 columns.
+  const halfStyle = useMemo(
+    () => ({ flexGrow: 1, flexBasis: cardBasis(gridColumns) }),
+    [gridColumns],
+  );
   const uv = today?.uvIndexMax ?? null;
   const uvInfo = uvBand(uv);
   const uvFraction = uv === null ? 0 : Math.min(uv / 11, 1);
@@ -175,7 +198,7 @@ export function DetailCards({
   // v1.6.0: the grid renders in the user's saved order. Storm distance and
   // the barometer stay last because the dashboard editor does not list them.
   const cards: Record<string, React.ReactNode> = {
-    wind: show('wind') ? (<Card revealDelay={0} theme={theme} title={t('card_wind')} icon={Wind} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('wind') : undefined}>
+    wind: show('wind') ? (<Card revealDelay={0} theme={theme} title={t('card_wind')} icon={Wind} style={halfStyle} onPress={onOpenTopic ? () => onOpenTopic('wind') : undefined}>
       <WindCompass
         theme={theme}
         speed={current.windSpeed}
@@ -189,7 +212,7 @@ export function DetailCards({
       ) : null}
     </Card>) : null,
 
-    aqi: show('aqi') ? (<Card revealDelay={60} theme={theme} title={t('card_aqi')} icon={Gauge} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('aqi') : undefined}>
+    aqi: show('aqi') ? (<Card revealDelay={60} theme={theme} title={t('card_aqi')} icon={Gauge} style={halfStyle} onPress={onOpenTopic ? () => onOpenTopic('aqi') : undefined}>
       <AqiGauge
         theme={theme}
         scale={aqiScale ?? 'us'}
@@ -203,7 +226,7 @@ export function DetailCards({
       />
     </Card>) : null,
 
-    uv: show('uv') ? (<Card revealDelay={120} theme={theme} title={t('card_uv')} icon={Sun} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('uv') : undefined}>
+    uv: show('uv') ? (<Card revealDelay={120} theme={theme} title={t('card_uv')} icon={Sun} style={halfStyle} onPress={onOpenTopic ? () => onOpenTopic('uv') : undefined}>
       <View style={styles.stack}>
         <Text style={[styles.bigValue, { color: theme.textPrimary }]}>
           {uv === null ? '--' : Math.round(uv)}
@@ -228,7 +251,7 @@ export function DetailCards({
       </View>
     </Card>) : null,
 
-    humidity: show('humidity') ? (<Card revealDelay={180} theme={theme} title={t('card_humidity')} icon={Droplets} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('humidity') : undefined}>
+    humidity: show('humidity') ? (<Card revealDelay={180} theme={theme} title={t('card_humidity')} icon={Droplets} style={halfStyle} onPress={onOpenTopic ? () => onOpenTopic('humidity') : undefined}>
       <View style={styles.stack}>
         <Text style={[styles.bigValue, { color: theme.textPrimary }]}>
           {Math.round(current.humidity)}%
@@ -242,7 +265,7 @@ export function DetailCards({
               styles.uvFill,
               {
                 width: `${Math.min(current.humidity, 100)}%`,
-                backgroundColor: '#8ED0F5',
+                backgroundColor: seriesColor('precipLight', theme),
               },
             ]}
           />
@@ -257,7 +280,7 @@ export function DetailCards({
       </View>
     </Card>) : null,
 
-    visibility: show('visibility') ? (<Card revealDelay={240} theme={theme} title={t('card_visibility')} icon={Eye} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('visibility') : undefined}>
+    visibility: show('visibility') ? (<Card revealDelay={240} theme={theme} title={t('card_visibility')} icon={Eye} style={halfStyle} onPress={onOpenTopic ? () => onOpenTopic('visibility') : undefined}>
       <View style={styles.stack}>
         <Text style={[styles.bigValue, { color: theme.textPrimary }]}>
           {formatVisibility(current.visibility)}
@@ -279,7 +302,7 @@ export function DetailCards({
       </View>
     </Card>) : null,
 
-    pressure: show('pressure') ? (<Card revealDelay={300} theme={theme} title={t('card_pressure')} icon={Gauge} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('pressure') : undefined}>
+    pressure: show('pressure') ? (<Card revealDelay={300} theme={theme} title={t('card_pressure')} icon={Gauge} style={halfStyle} onPress={onOpenTopic ? () => onOpenTopic('pressure') : undefined}>
       <View style={styles.stack}>
         <Text style={[styles.bigValue, { color: theme.textPrimary }]} numberOfLines={1}>
           {formatPressureValue(current.pressure)}
@@ -296,7 +319,7 @@ export function DetailCards({
       </View>
     </Card>) : null,
 
-    precipitation: show('precipitation') ? (<Card revealDelay={360} theme={theme} title={t('card_precipitation')} icon={Umbrella} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('precipitation') : undefined}>
+    precipitation: show('precipitation') ? (<Card revealDelay={360} theme={theme} title={t('card_precipitation')} icon={Umbrella} style={halfStyle} onPress={onOpenTopic ? () => onOpenTopic('precipitation') : undefined}>
       <View style={styles.stack}>
         <Text style={[styles.bigValue, { color: theme.textPrimary }]}>
           {formatPrecipValue(current.precipitation)}
@@ -311,7 +334,7 @@ export function DetailCards({
       </View>
     </Card>) : null,
 
-    rainToday: show('rainToday') ? (<Card revealDelay={390} theme={theme} title={t('card_rain_today')} icon={Umbrella} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('precipitation') : undefined}>
+    rainToday: show('rainToday') ? (<Card revealDelay={390} theme={theme} title={t('card_rain_today')} icon={Umbrella} style={halfStyle} onPress={onOpenTopic ? () => onOpenTopic('precipitation') : undefined}>
       <View style={styles.visualRow}>
         <View style={styles.stack}>
           <Text style={[styles.bigValue, { color: theme.textPrimary }]}>
@@ -334,7 +357,7 @@ export function DetailCards({
       </View>
     </Card>) : null,
 
-    moon: show('moon') ? (<Card revealDelay={420} theme={theme} title={t('card_moon')} icon={MoonIcon} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('moon') : undefined}>
+    moon: show('moon') ? (<Card revealDelay={420} theme={theme} title={t('card_moon')} icon={MoonIcon} style={halfStyle} onPress={onOpenTopic ? () => onOpenTopic('moon') : undefined}>
       <View style={styles.visualRow}>
         <View style={styles.stack}>
           <Text style={[styles.moonPhaseText, { color: theme.textPrimary }]}>
@@ -360,7 +383,7 @@ export function DetailCards({
         theme={theme}
         current={current}
         usAqi={aqi?.usAqi ?? null}
-        style={styles.half}
+        style={halfStyle}
         revealDelay={450}
       />
     ) : null,
@@ -408,7 +431,7 @@ export function DetailCards({
       </View>
     </Card>) : null,
 
-    yearAgo: show('yearAgo') ? (<Card revealDelay={540} theme={theme} title={t('card_yearago')} icon={CalendarDays} style={styles.half}>
+    yearAgo: show('yearAgo') ? (<Card revealDelay={540} theme={theme} title={t('card_yearago')} icon={CalendarDays} style={halfStyle}>
       <View style={styles.stack}>
         {yearAgo.status === 'ok' && yearAgo.info ? (
           <>
@@ -427,7 +450,14 @@ export function DetailCards({
               <Text
                 style={[
                   styles.caption,
-                  { color: yearAgoDelta > 1 ? '#F0964E' : yearAgoDelta < -1 ? '#7CC4F0' : theme.textTertiary },
+                  {
+                    color:
+                      yearAgoDelta > 1
+                        ? seriesColor('accent', theme)
+                        : yearAgoDelta < -1
+                          ? seriesColor('dewPoint', theme)
+                          : theme.textTertiary,
+                  },
                 ]}
               >
                 {yearAgoDelta > 0
@@ -452,7 +482,7 @@ export function DetailCards({
     </Card>) : null,
 
     pollen: show('pollen') && aqi?.pollen ? (
-      <Card revealDelay={600} theme={theme} title={t('card_pollen')} icon={Flower2} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('pollen') : undefined}>
+      <Card revealDelay={600} theme={theme} title={t('card_pollen')} icon={Flower2} style={halfStyle} onPress={onOpenTopic ? () => onOpenTopic('pollen') : undefined}>
         <View style={styles.stack}>
           {POLLEN_TYPES.map((type) => {
             const value = aqi.pollen?.[type.key];
@@ -486,7 +516,7 @@ export function DetailCards({
     ) : null,
 
     snow: show('snow') && snow ? (
-      <Card revealDelay={630} theme={theme} title={t('card_snow')} icon={Snowflake} style={styles.half}>
+      <Card revealDelay={630} theme={theme} title={t('card_snow')} icon={Snowflake} style={halfStyle}>
         <View
           style={styles.stack}
           accessible={true}
@@ -511,7 +541,7 @@ export function DetailCards({
       </Card>
     ) : null,
 
-    graphs: show('graphs') ? (<Card revealDelay={660} theme={theme} title={t('card_graphs')} icon={TrendingUp} style={styles.half} onPress={onOpenTopic ? () => onOpenTopic('graphs') : undefined}>
+    graphs: show('graphs') ? (<Card revealDelay={660} theme={theme} title={t('card_graphs')} icon={TrendingUp} style={halfStyle} onPress={onOpenTopic ? () => onOpenTopic('graphs') : undefined}>
       <View style={styles.stack}>
         <Text style={[styles.bigValue, { color: theme.textPrimary }]} numberOfLines={1}>
           {formatTemp(current.temperature)}
@@ -525,7 +555,7 @@ export function DetailCards({
         theme={theme}
         latitude={location.latitude}
         longitude={location.longitude}
-        style={styles.half}
+        style={halfStyle}
         revealDelay={690}
       />
     ) : null,
@@ -554,11 +584,7 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
-  },
-  half: {
-    flexGrow: 1,
-    flexBasis: '47.2%',
+    gap: GRID_GAP,
   },
   full: {
     flexGrow: 1,

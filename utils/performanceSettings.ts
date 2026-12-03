@@ -14,6 +14,7 @@
 let batterySaver = false;
 let lowDataMode = false;
 let weatherRefreshMinutes = 60;
+let widgetDynamicColor = true;
 
 export function setBatterySaver(value: boolean): void {
   batterySaver = value === true;
@@ -40,9 +41,21 @@ export function getWeatherRefreshMinutes(): number {
   return weatherRefreshMinutes;
 }
 
+/** Dynamic colour in widgets; the widget task has no native module, so the
+ *  foreground app mirrors this switch and writes the current palette to a small
+ *  AsyncStorage cache the headless task can read. */
+export function setWidgetDynamicColor(value: boolean): void {
+  widgetDynamicColor = value === true;
+}
+
+export function isWidgetDynamicColor(): boolean {
+  return widgetDynamicColor;
+}
+
 /** Test-only reset so unit tests cannot leak process state into each other. */
 export function resetPerformanceSettings(): void {
   batterySaver = false;
   lowDataMode = false;
   weatherRefreshMinutes = 60;
+  widgetDynamicColor = true;
 }

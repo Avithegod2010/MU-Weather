@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { t, getLanguage } from '../utils/i18n';
 import { formatClockParts } from '../utils/format';
 import { F } from '../theme/typography';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -124,40 +124,40 @@ function StepperRow({
   onStep: (delta: number) => void;
 }) {
   return (
-    <View style={styles.stepperRow}>
-      <Text style={[styles.stepperLabel, { color: theme.textSecondary }]} numberOfLines={1}>
-        {label}
-      </Text>
-      <Pressable
-        onPress={() => onStep(-1)}
-        hitSlop={8}
-        style={({ pressed }) => [
-          styles.stepperButton,
-          { backgroundColor: theme.chipBg },
-          pressed && { opacity: 0.7 },
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel={t('a11y_decrease')}
-      >
-        <ChevronLeft size={18} color={theme.textPrimary} strokeWidth={2.4} />
-      </Pressable>
-      <Text style={[styles.stepperValue, { color: theme.textPrimary }]} numberOfLines={1}>
-        {value}
-      </Text>
-      <Pressable
-        onPress={() => onStep(1)}
-        hitSlop={8}
-        style={({ pressed }) => [
-          styles.stepperButton,
-          { backgroundColor: theme.chipBg },
-          pressed && { opacity: 0.7 },
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel={t('a11y_increase')}
-      >
-        <ChevronRight size={18} color={theme.textPrimary} strokeWidth={2.4} />
-      </Pressable>
-    </View>
+          <View style={styles.stepperRow}>
+            <Text style={[styles.stepperLabel, { color: theme.textSecondary }]} numberOfLines={1}>
+              {label}
+            </Text>
+            <Pressable
+              onPress={() => onStep(-1)}
+              hitSlop={4}
+              style={({ pressed }) => [
+                styles.stepperButton,
+                { backgroundColor: theme.chipBg },
+                pressed && { opacity: 0.7 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={t('a11y_decrease')}
+            >
+              <ChevronLeft size={18} color={theme.textPrimary} strokeWidth={2.4} />
+            </Pressable>
+            <Text style={[styles.stepperValue, { color: theme.textPrimary }]} numberOfLines={1}>
+              {value}
+            </Text>
+            <Pressable
+              onPress={() => onStep(1)}
+              hitSlop={4}
+              style={({ pressed }) => [
+                styles.stepperButton,
+                { backgroundColor: theme.chipBg },
+                pressed && { opacity: 0.7 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={t('a11y_increase')}
+            >
+              <ChevronRight size={18} color={theme.textPrimary} strokeWidth={2.4} />
+            </Pressable>
+          </View>
   );
 }
 
@@ -248,6 +248,9 @@ function Segmented({
             accessibilityState={{ selected: active }}
           >
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
               style={[
                 styles.segmentText,
                 { color: active ? activeText : theme.textSecondary },
@@ -358,6 +361,24 @@ export function AlertsScreen({
     setHistory([]);
     void clearAlertHistory();
   }, []);
+
+  /**
+   * The builder is reused between opens, so an abandoned draft must not turn up
+   * as the starting point next time (or leak a half-typed note into a new rule).
+   */
+  const resetDraft = useCallback(() => {
+    setDraftMetric('temp');
+    setDraftOp('gte');
+    setDraftValue(METRIC_DEFAULT_VALUES.temp);
+    setDraftNote('');
+    setEditingNoteId(null);
+    setBuilderOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (visible) return;
+    resetDraft();
+  }, [visible, resetDraft]);
   const enabledRuleNames = [
     ...ALERT_DEFINITIONS.filter((definition) => settings[definition.key]).map((definition) => t(definition.title)),
     ...rules.filter((rule) => rule.enabled).map((rule) =>
@@ -405,10 +426,15 @@ export function AlertsScreen({
         </Pressable>
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
+      <KeyboardAvoidingView
+        style={styles.fill}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        <ScrollView
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
         <Text style={[styles.intro, { color: theme.textSecondary }]}>
           {t('alerts_intro')}
         </Text>
@@ -554,6 +580,13 @@ export function AlertsScreen({
           const Icon = ALERT_ICONS[definition.key];
           const enabled = ready && settings[definition.key];
           return (
+            /*
+              The row toggles the rule as a convenience, so it is a plain button.
+              Declaring it a switch as well made TalkBack announce two switches
+              for one control ("Rain Alert, switch, off" twice); the SlidingSwitch
+              inside is now the only element with switch semantics, and it owns
+              the checked state.
+            */
             <Pressable
               key={definition.key}
               onPress={() => {
@@ -569,9 +602,8 @@ export function AlertsScreen({
                 { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
                 pressed && { opacity: 0.8 },
               ]}
-              accessibilityRole="switch"
-              accessibilityLabel={t(definition.title)}
-              accessibilityState={{ checked: enabled }}
+              accessibilityRole="button"
+              accessibilityLabel={`${t(definition.title)}. ${t(definition.subtitle)}`}
             >
               <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
                 <Icon size={20} color={theme.textPrimary} strokeWidth={2} />
@@ -774,10 +806,20 @@ export function AlertsScreen({
               />
               <Pressable
                 onPress={() => {
-                  haptics.light();
-                  deleteRule(rule.id);
+                  haptics.warning();
+                  Alert.alert(
+                    t('custom_delete'),
+                    `${t(CUSTOM_METRIC_KEYS[rule.metric])} ${rule.op === 'gte' ? '≥' : '≤'} ${formatCustomValue(rule.metric, rule.value)}`,
+                    [
+                      { text: t('backup_cancel'), style: 'cancel' },
+                      {
+                        text: t('custom_delete'),
+                        style: 'destructive',
+                        onPress: () => deleteRule(rule.id),
+                      },
+                    ],
+                  );
                 }}
-                hitSlop={8}
                 style={styles.customDelete}
                 accessibilityRole="button"
                 accessibilityLabel={t('custom_delete')}
@@ -845,8 +887,7 @@ export function AlertsScreen({
               onPress={() => {
                 haptics.success();
                 addRule(draftMetric, draftOp, draftValue, draftNote);
-                setDraftNote('');
-                setBuilderOpen(false);
+                resetDraft();
               }}
               style={({ pressed }) => [
                 styles.customAdd,
@@ -859,6 +900,19 @@ export function AlertsScreen({
               <Plus size={16} color={theme.textPrimary} strokeWidth={2.4} />
               <Text style={[styles.customAddText, { color: theme.textPrimary }]}>
                 {t('custom_add_rule')}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                haptics.light();
+                resetDraft();
+              }}
+              style={({ pressed }) => [styles.customCancel, pressed && { opacity: 0.7 }]}
+              accessibilityRole="button"
+              accessibilityLabel={t('backup_cancel')}
+            >
+              <Text style={[styles.customCancelText, { color: theme.textSecondary }]}>
+                {t('backup_cancel')}
               </Text>
             </Pressable>
           </View>
@@ -1003,6 +1057,7 @@ export function AlertsScreen({
           </Text>
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
     </Animated.View>
   );
 }
@@ -1040,6 +1095,9 @@ const styles = StyleSheet.create({
   listContent: {
     paddingBottom: 24,
     gap: 10,
+  },
+  fill: {
+    flex: 1,
   },
   intro: {
     fontSize: 13.5,
@@ -1108,8 +1166,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     borderRadius: 999,
-    paddingHorizontal: 9,
+    paddingHorizontal: 12,
     paddingVertical: 6,
+    minHeight: 44,
   },
   feedbackButtonText: {
     fontSize: 11,
@@ -1159,8 +1218,10 @@ const styles = StyleSheet.create({
   historyClear: {
     borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 5,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   historyClearText: {
     fontSize: 12.5,
@@ -1216,9 +1277,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   stepperButton: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1231,9 +1292,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   customDelete: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1251,6 +1312,16 @@ const styles = StyleSheet.create({
   customAddText: {
     fontSize: 13.5,
     fontFamily: F.semibold,
+  },
+  customCancel: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingVertical: 8,
+  },
+  customCancelText: {
+    fontSize: 13,
+    fontFamily: F.medium,
   },
   customNoteInput: {
     borderRadius: 12,

@@ -6,7 +6,9 @@ import { TrendingUp } from '../utils/uiIcons';
 import { Card } from './Card';
 import { smoothPath, scaleY, type CurvePoint } from '../utils/curve';
 import { formatHourLabel, formatTemp, convertWind, windUnitLabel } from '../utils/format';
+import { withAlpha } from '../utils/color';
 import { F } from '../theme/typography';
+import { seriesColor } from '../theme/tokens';
 import type { AppTheme } from '../theme/palettes';
 import type { EnsembleSpreadPoint, HourPoint } from '../api/types';
 
@@ -22,13 +24,16 @@ const CHART_HEIGHT = 150;
 const PADDING_TOP = 14;
 const PADDING_BOTTOM = 26;
 
-const TEMP_COLOR = '#F5A962';
-const DEW_COLOR = '#6FA8DC';
-const WIND_COLOR = '#8FD0B8';
-
 export function TrendChart({ theme, hours, ensemble }: TrendChartProps) {
   const slice = hours.slice(0, 48);
   if (slice.length < 2) return null;
+
+  // Series colours follow the resolved ink (theme/tokens.ts), not the sky: on a
+  // light card the old white/pale strokes measured 1.0–1.3:1.
+  const tempColor = seriesColor('temperature', theme);
+  const dewColor = seriesColor('dewPoint', theme);
+  const windColor = seriesColor('wind', theme);
+  const inkIsDark = theme.inkIsDark ?? theme.isLight;
 
   const width = slice.length * COL_WIDTH;
   const top = PADDING_TOP;
@@ -102,15 +107,15 @@ export function TrendChart({ theme, hours, ensemble }: TrendChartProps) {
     }
   }
 
-  const dotFill = theme.isLight ? '#FFFFFF' : '#F6F9FD';
+  const dotFill = theme.textPrimary;
 
   return (
     <Card theme={theme} title={t('card_trend')} icon={TrendingUp}>
       <View style={styles.legendRow}>
         {[
-          { color: TEMP_COLOR, label: 'Temperature' },
-          { color: DEW_COLOR, label: 'Dew point' },
-          { color: WIND_COLOR, label: `Wind (${windUnitLabel()})` },
+          { color: tempColor, label: 'Temperature' },
+          { color: dewColor, label: 'Dew point' },
+          { color: windColor, label: `Wind (${windUnitLabel()})` },
         ].map((item) => (
           <View key={item.label} style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: item.color }]} />
@@ -122,7 +127,7 @@ export function TrendChart({ theme, hours, ensemble }: TrendChartProps) {
             <View
               style={[
                 styles.legendDot,
-                { backgroundColor: TEMP_COLOR, opacity: theme.isLight ? 0.3 : 0.4, borderRadius: 2 },
+                { backgroundColor: tempColor, opacity: inkIsDark ? 0.3 : 0.4, borderRadius: 2 },
               ]}
             />
             <Text style={[styles.legendText, { color: theme.textTertiary }]}>
@@ -132,7 +137,12 @@ export function TrendChart({ theme, hours, ensemble }: TrendChartProps) {
         ) : null}
         {windBandPath ? (
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: WIND_COLOR, opacity: theme.isLight ? 0.3 : 0.4, borderRadius: 2 }]} />
+            <View
+              style={[
+                styles.legendDot,
+                { backgroundColor: windColor, opacity: inkIsDark ? 0.3 : 0.4, borderRadius: 2 },
+              ]}
+            />
             <Text style={[styles.legendText, { color: theme.textTertiary }]}>{t('trend_wind_band_label')}</Text>
           </View>
         ) : null}
@@ -146,18 +156,18 @@ export function TrendChart({ theme, hours, ensemble }: TrendChartProps) {
             height={CHART_HEIGHT}
             series={[
               {
-                color: TEMP_COLOR,
+                color: tempColor,
                 points: toPoints(temps, tempMin, tempMax),
                 markers: temps.map((_, index) => index).filter((index) => index % 6 === 0),
               },
-              { color: DEW_COLOR, points: toPoints(dews, tempMin, tempMax), markers: [] },
-              { color: WIND_COLOR, points: toPoints(winds, 0, windMax), dash: [5, 5], markers: [] },
+              { color: dewColor, points: toPoints(dews, tempMin, tempMax), markers: [] },
+              { color: windColor, points: toPoints(winds, 0, windMax), dash: [5, 5], markers: [] },
             ]}
             bandPath={bandPath || undefined}
-            bandColor={theme.isLight ? 'rgba(245,169,98,0.16)' : 'rgba(245,169,98,0.22)'}
+            bandColor={withAlpha(tempColor, inkIsDark ? 0.16 : 0.22)}
             bands={windBandPath ? [{
               path: windBandPath,
-              color: theme.isLight ? 'rgba(143,208,184,0.18)' : 'rgba(143,208,184,0.24)',
+              color: withAlpha(windColor, inkIsDark ? 0.18 : 0.24),
             }] : []}
             columns={[]}
             dotFill={dotFill}
@@ -215,7 +225,7 @@ const styles = StyleSheet.create({
   },
   caption: {
     fontSize: 11.5,
-    marginTop: 8,    fontFamily: F.regular,
-
+    marginTop: 8,
+    fontFamily: F.regular,
   },
 });

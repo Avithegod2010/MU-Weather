@@ -9,6 +9,7 @@ import { DIGEST_CATEGORY } from '../utils/spokenDigest';
 import { loadLastWeather } from '../utils/storage';
 import { aiDigestAvailable, summarizeDigest } from '../api/aiDigest';
 import type { DayPoint, EnsembleSpread, WeatherBundle } from '../api/types';
+import { DIGEST_CHANNEL, ensureWeatherChannels } from '../utils/weatherChannels';
 
 const DIGEST_IDENTIFIER = 'daily-digest';
 /** Persisted settings key (kept in sync with hooks/useSettings.ts). */
@@ -111,6 +112,7 @@ export function nextDigestAt(hour: number, now = Date.now()): number {
  * when the app is closed.
  */
 async function scheduleDigestAt(body: string, when: number): Promise<void> {
+  await ensureWeatherChannels();
   await Notifications.cancelScheduledNotificationAsync(DIGEST_IDENTIFIER);
   await Notifications.scheduleNotificationAsync({
     identifier: DIGEST_IDENTIFIER,
@@ -123,7 +125,7 @@ async function scheduleDigestAt(body: string, when: number): Promise<void> {
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: new Date(when),
-      channelId: 'weather-alerts',
+      channelId: DIGEST_CHANNEL,
     },
   });
 }

@@ -15,8 +15,11 @@ interface HeaderBackdropProps {
 export function HeaderBackdrop({ color }: HeaderBackdropProps) {
   const scrollY = useScrollY();
   const style = useAnimatedStyle(() => ({
+    // Fade in quickly: cards sliding under the pinned controls must never show
+    // through. 48dp of scroll reaches 0.97, which is opaque enough over any
+    // palette while still keeping a soft transition at rest.
     opacity: scrollY
-      ? interpolate(scrollY.value, [0, 96], [0, 0.94], Extrapolation.CLAMP)
+      ? interpolate(scrollY.value, [0, 48], [0, 0.97], Extrapolation.CLAMP)
       : 0,
   }));
 

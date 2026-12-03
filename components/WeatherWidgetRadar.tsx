@@ -2,6 +2,8 @@ import React from 'react';
 import { t } from '../utils/i18n';
 import { FlexWidget, ImageWidget, TextWidget } from 'react-native-android-widget';
 import { describeFreshness, widgetUpdatedLabel } from '../utils/widgetFreshness';
+import { DEFAULT_WIDGET_PREFERENCES, type WidgetPreferences } from '../utils/widgetPreferences';
+import { WIDGET_FALLBACK_PALETTE, widgetSurfaceColor, type WidgetPalette } from '../utils/widgetPalette';
 import {
   applyFrameToLayout,
   computeRadarWidgetTiles,
@@ -30,13 +32,12 @@ const ROWS = 2;
 /** Map strip under the header text; rows*SCALE must fit inside. */
 const SCALE = 56;
 
-const C = {
-  bg: 'rgba(10, 16, 30, 0.92)',
-  subtle: 'rgba(220, 228, 245, 0.62)',
-  faint: 'rgba(220, 228, 245, 0.42)',
-  staleTint: 'rgba(10, 16, 30, 0.55)',
-  accent: '#7FB5F0',
-} as const;
+/**
+ * Fixed scrim behind the labels over the map tiles. It must stay dark whatever
+ * the widget accent is: the radar tiles beneath are photographs, not a flat
+ * surface whose contrast can be computed ahead of time.
+ */
+const MAP_SCRIM = 'rgba(10, 16, 30, 0.7)';
 
 interface WeatherWidgetRadarProps {
   /** Base + radar tiles, positioned for the widget surface. */
@@ -51,6 +52,12 @@ interface WeatherWidgetRadarProps {
   cityName: string;
   themeKey?: string;
   isLight?: boolean;
+  /** Appearance preferences: transparency applies to the radar surface. */
+  prefs?: WidgetPreferences;
+  /** Concrete palette resolved by the task (wallpaper/accent aware). */
+  palette?: WidgetPalette;
+  /** Why there is nothing to draw, when hasData is false. */
+  emptyReason?: 'no_data' | 'offline' | 'loading' | '';
 }
 
 export function WeatherWidgetRadar({
@@ -60,14 +67,24 @@ export function WeatherWidgetRadar({
   stale,
   hasData,
   cityName,
+  prefs = DEFAULT_WIDGET_PREFERENCES,
+  palette,
+  emptyReason = 'no_data',
 }: WeatherWidgetRadarProps) {
+  const P = palette ?? WIDGET_FALLBACK_PALETTE;
+  const emptyMessage =
+    emptyReason === 'offline'
+      ? t('offline_banner_offline')
+      : emptyReason === 'loading'
+        ? t('widget_state_loading')
+        : t('widget_radar_loading');
   return (
     <FlexWidget
       style={{
         width: ROOT_W,
         height: ROOT_H,
         borderRadius: 14,
-        backgroundColor: C.bg,
+        backgroundColor: widgetSurfaceColor(P.bgFrom, prefs.transparency),
         flexDirection: 'column',
         justifyContent: 'flex-start',
         alignItems: 'flex-start',
@@ -117,7 +134,7 @@ export function WeatherWidgetRadar({
               style={{
                 width: ROOT_W,
                 height: ROOT_H,
-                backgroundColor: C.staleTint,
+                backgroundColor: widgetSurfaceColor(P.bgFrom, Math.max(prefs.transparency, 55)),
                 marginTop: -(ROWS * SCALE),
               }}
             />
@@ -130,11 +147,11 @@ export function WeatherWidgetRadar({
               marginTop: -(ROWS * SCALE) + 6,
             }}
           >
-            <FlexWidget style={{ marginLeft: 6, backgroundColor: 'rgba(10, 16, 30, 0.7)', borderRadius: 6, paddingLeft: 5, paddingRight: 5, paddingTop: 1, paddingBottom: 1 }}>
-              <TextWidget text={frameLabel} style={{ fontSize: 10, color: C.accent, fontFamily: 'sans-serif-medium' }} />
+            <FlexWidget style={{ marginLeft: 6, backgroundColor: MAP_SCRIM, borderRadius: 6, paddingLeft: 5, paddingRight: 5, paddingTop: 1, paddingBottom: 1 }}>
+              <TextWidget text={frameLabel} style={{ fontSize: 10, color: P.gold, fontFamily: 'sans-serif-medium' }} />
             </FlexWidget>
-            <FlexWidget style={{ marginLeft: 4, backgroundColor: 'rgba(10, 16, 30, 0.7)', borderRadius: 6, paddingLeft: 5, paddingRight: 5, paddingTop: 1, paddingBottom: 1 }}>
-              <TextWidget text={cityName} style={{ fontSize: 10, color: C.subtle }} />
+            <FlexWidget style={{ marginLeft: 4, backgroundColor: MAP_SCRIM, borderRadius: 6, paddingLeft: 5, paddingRight: 5, paddingTop: 1, paddingBottom: 1 }}>
+              <TextWidget text={cityName} style={{ fontSize: 10, color: P.subtle }} />
             </FlexWidget>
           </FlexWidget>
         </FlexWidget>
@@ -150,11 +167,11 @@ export function WeatherWidgetRadar({
         >
           <TextWidget
             text={cityName || 'MU Weather'}
-            style={{ fontSize: 12, color: C.subtle, fontFamily: 'sans-serif-medium' }}
+            style={{ fontSize: 12, color: P.subtle, fontFamily: 'sans-serif-medium' }}
           />
           <TextWidget
-            text={stale ? t('radar_error') : t('widget_radar_loading')}
-            style={{ fontSize: 10, color: C.faint, marginTop: 4 }}
+            text={stale ? t('radar_error') : emptyMessage}
+            style={{ fontSize: 10, color: P.subtle, marginTop: 4 }}
           />
         </FlexWidget>
       )}
@@ -166,8 +183,8 @@ export function WeatherWidgetRadar({
           justifyContent: 'center',
         }}
       >
-        <TextWidget text={updatedLabel} style={{ fontSize: 9, color: stale ? '#EFC25C' : C.faint }} />
-        <TextWidget text={RADAR_ATTRIBUTION} style={{ fontSize: 8, color: C.faint }} />
+        <TextWidget text={updatedLabel} style={{ fontSize: 9, color: stale ? P.stale : P.subtle }} />
+        <TextWidget text={RADAR_ATTRIBUTION} style={{ fontSize: 8, color: P.subtle }} />
       </FlexWidget>
     </FlexWidget>
   );
@@ -197,7 +214,12 @@ export function radarFrameLabel(frameTime: number | null, nowMs: number): string
   return minutes > 0 ? `-${minutes} min` : `+${Math.abs(minutes)} min`;
 }
 
-export function renderRadarWidgetUnavailable(stale: boolean): React.JSX.Element {
+export function renderRadarWidgetUnavailable(
+  stale: boolean,
+  prefs: WidgetPreferences = DEFAULT_WIDGET_PREFERENCES,
+  palette?: WidgetPalette,
+  emptyReason: 'no_data' | 'offline' | 'loading' = 'no_data',
+): React.JSX.Element {
   return (
     <WeatherWidgetRadar
       layout={null}
@@ -206,6 +228,9 @@ export function renderRadarWidgetUnavailable(stale: boolean): React.JSX.Element 
       stale={stale}
       hasData={false}
       cityName=""
+      prefs={prefs}
+      palette={palette}
+      emptyReason={emptyReason}
     />
   );
 }
@@ -215,10 +240,13 @@ export function renderRadarWidgetFromBundle(
   frameSet: RadarFrameSet | null,
   frameStale: boolean,
   fetchedAt: number | null,
+  prefs: WidgetPreferences = DEFAULT_WIDGET_PREFERENCES,
+  palette?: WidgetPalette,
 ): React.JSX.Element {
-  if (!bundle || !frameSet) return renderRadarWidgetUnavailable(frameStale);
+  const reason = frameStale ? 'offline' : 'loading';
+  if (!bundle || !frameSet) return renderRadarWidgetUnavailable(frameStale, prefs, palette, reason);
   const frame = frameSet.frames[frameSet.nowIndex] ?? null;
-  if (!frame) return renderRadarWidgetUnavailable(frameStale);
+  if (!frame) return renderRadarWidgetUnavailable(frameStale, prefs, palette, reason);
   let layout = computeRadarWidgetTiles(
     bundle.location.latitude,
     bundle.location.longitude,
@@ -239,6 +267,8 @@ export function renderRadarWidgetFromBundle(
       stale={stale}
       hasData
       cityName={bundle.location.name ?? ''}
+      prefs={prefs}
+      palette={palette}
     />
   );
 }

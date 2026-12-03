@@ -10,6 +10,7 @@ import {
   setBatterySaver,
   setLowDataMode,
   setWeatherRefreshMinutes,
+  setWidgetDynamicColor,
 } from '../utils/performanceSettings';
 import { normalizeAlarmSound } from '../utils/alarmSounds';
 import type { IconStyle } from '../utils/icons';
@@ -136,6 +137,18 @@ export interface AppSettings {
   batterySaver: boolean;
   /** Opt-in: include the city and approximate coordinates in diagnostics exports. */
   diagnosticsIncludeLocation: boolean;
+  /** Advertise a Quick Settings tile and keep its cached label up to date. */
+  quickSettingsTileEnabled: boolean;
+  /** Optional ongoing notification with the current temperature and condition. */
+  persistentWeatherEnabled: boolean;
+  /** Default layout used by the weather share card. */
+  shareVariant: 'current' | 'daily' | 'metric';
+  /** Ink style used by the weather share card; 'auto' follows the colour theme. */
+  shareStyle: 'light' | 'dark' | 'auto';
+  /** City names are off by default so shared images carry no location by default. */
+  shareIncludeCity: boolean;
+  /** Feed the wallpaper-derived palette into widget colours where supported. */
+  widgetDynamicColor: boolean;
 }
 
 /** Allowed refresh intervals, shared with the Settings picker so they cannot drift. */
@@ -185,6 +198,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   backgroundRefreshMinutes: 30,
   batterySaver: false,
   diagnosticsIncludeLocation: false,
+  quickSettingsTileEnabled: false,
+  persistentWeatherEnabled: false,
+  shareVariant: 'current',
+  shareStyle: 'auto',
+  shareIncludeCity: false,
+  widgetDynamicColor: true,
   /** Default comparison model shown first in the model-comparison screen — can be
    *  changed in Settings → "Model comparison". Does not affect the home forecast
    *  (that always uses the primary ECMWF model); only gates the comparison screen
@@ -245,6 +264,36 @@ function normalizePerformanceFields(
       DEFAULT_SETTINGS.diagnosticsIncludeLocation,
     );
   }
+  if (source.widgetDynamicColor !== undefined) {
+    target.widgetDynamicColor = normalizeFlag(
+      source.widgetDynamicColor,
+      DEFAULT_SETTINGS.widgetDynamicColor,
+    );
+  }
+  if (source.quickSettingsTileEnabled !== undefined) {
+    target.quickSettingsTileEnabled = normalizeFlag(
+      source.quickSettingsTileEnabled,
+      DEFAULT_SETTINGS.quickSettingsTileEnabled,
+    );
+  }
+  if (source.persistentWeatherEnabled !== undefined) {
+    target.persistentWeatherEnabled = normalizeFlag(
+      source.persistentWeatherEnabled,
+      DEFAULT_SETTINGS.persistentWeatherEnabled,
+    );
+  }
+  if (source.shareIncludeCity !== undefined) {
+    target.shareIncludeCity = normalizeFlag(
+      source.shareIncludeCity,
+      DEFAULT_SETTINGS.shareIncludeCity,
+    );
+  }
+  target.shareVariant = ['current', 'daily', 'metric'].includes(source.shareVariant ?? '')
+    ? (source.shareVariant as AppSettings['shareVariant'])
+    : DEFAULT_SETTINGS.shareVariant;
+  target.shareStyle = ['light', 'dark', 'auto'].includes(source.shareStyle ?? '')
+    ? (source.shareStyle as AppSettings['shareStyle'])
+    : DEFAULT_SETTINGS.shareStyle;
   return target;
 }
 
@@ -266,6 +315,7 @@ function applySideEffects(settings: AppSettings): void {
   setBatterySaver(settings.batterySaver);
   setLowDataMode(settings.lowDataMode);
   setWeatherRefreshMinutes(settings.weatherRefreshMinutes);
+  setWidgetDynamicColor(settings.widgetDynamicColor);
 }
 
 export function useSettings() {

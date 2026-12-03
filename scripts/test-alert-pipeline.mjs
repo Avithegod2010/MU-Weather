@@ -31,7 +31,14 @@ const runner = `
     // '/utils/...' endsWith would never match there and the real
     // expo-notifications deep import would blow up the sandbox.
     const parentPath = (parent?.filename ?? '').split(String.fromCharCode(92)).join('/');
-    if (request === './notifications' && parentPath.endsWith('/utils/fireAlertNotifications.js')) return notifications;
+    // Both modules import the notification shim: the alert delivery port and
+    // the shared channel definitions.
+    if (
+      request === './notifications' &&
+      (parentPath.endsWith('/utils/fireAlertNotifications.js') ||
+        parentPath.endsWith('/utils/weatherChannels.js'))
+    )
+      return notifications;
     return originalLoad.call(this, request, parent, isMain);
   };
   require(process.argv[1]);

@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import type { AppTheme } from '../theme/palettes';
 import { F } from '../theme/typography';
-import { SPACE, TYPE } from '../theme/tokens';
+import { SPACE, TYPE, skyInk } from '../theme/tokens';
 import { useRevealProgress } from './Reveal';
 
 interface ChapterHeaderProps {
@@ -23,7 +23,9 @@ export function ChapterHeader({ theme, title }: ChapterHeaderProps) {
 
   return (
     <View style={styles.row} accessibilityRole="header">
-      <Text style={[styles.title, { color: theme.textPrimary }]}>{title}</Text>
+      <Text style={[styles.title, { color: theme.textPrimary }, skyInk(theme)]} numberOfLines={1}>
+        {title}
+      </Text>
       <View style={[styles.track, { backgroundColor: theme.trackColor }]}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.textSecondary }, ruleStyle]} />
       </View>

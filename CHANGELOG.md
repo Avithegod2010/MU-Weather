@@ -2,6 +2,41 @@
 
 All notable changes to MU Weather. The app is keyless and offline-friendly by design - every release keeps that promise.
 
+## [1.8.0] - 2026-12-04 (release candidate)
+
+Native Android surfaces, and a usability pass driven by owner-reported overlap, misplaced icons and translation defects.
+
+### Added
+- **Configurable widgets** - all six home-screen widgets now offer city (where relevant), accent, transparency, shown metrics and forecast length. Labels are localised in all 16 catalogs; loading, offline and unavailable states replace the old generic prompt.
+- **Quick Settings tile** - a plugin-generated `TileService` shows the cached temperature and condition and opens the app on tap. Data older than three hours shows "No recent data" rather than pretending to be current.
+- **Optional weather notification** - a LOW-importance, in-place status notification with the current temperature and condition. No foreground service.
+- **Per-app language** - all 16 locales are declared to Android, so MU Weather appears in the system app-language list.
+- **Share card variants** - current, daily and metric layouts, light/dark/auto ink, and an optional city name that is off by default. Coordinates are never included.
+- **Tablet, landscape and foldable layout** - a window-size hook caps the readable column and raises the grid to three or four columns; overlays respect the bottom inset.
+
+### Fixed
+- **Unreadable charts and icons on light weather cards.** `theme.isLight` described the sky, not the ink, so white curves, marker dots and icon tints rendered on light cards (~1.3:1). A new `theme.inkIsDark` now drives every ink-variant branch.
+- **Sky text below 4.5:1.** Chapter titles, section labels, daily rows, the wear line, the footer credit and the hero detail lines now carry a shared contrast halo.
+- **The diagnostics card above the fold.** Provider freshness moved to Settings → Data sources; the home feed no longer opens with internals.
+- **Header crowding.** Four actions now use 38dp targets so the city name has room, and the sticky backdrop reaches 0.97 opacity within 48dp of scroll.
+- **Settings back behaviour.** Hardware back now returns from a sub-view to the main list; the sheet resets to main on close.
+- **Model comparison table** can be scrolled horizontally instead of clipping three models.
+- **Compare screen** gained the back control it never had.
+- **Translation defects.** 49 keys that were still English in 13 catalogs are translated, and 12 meaning errors were corrected (Turkish "last 3 hours", a one-second snooze, four wrong words for "umbrella", incomplete "feels like", Dutch "sunburn risk").
+- **Rain-probability labels and nowcast bars** no longer collide or clip at larger font scales.
+- **Notification channels** are separated into alerts (HIGH), daily forecast (DEFAULT) and weather status (LOW).
+- **Compare metric units** no longer depend on a translated label; deleting a custom alert or a favourite asks first.
+
+### Changed
+- Orientation is now `user`; the app supports landscape, tablets and foldables.
+- Predictive back remains **off**: React Native 0.86 does not deliver JS back events on API 33-35 with the flag enabled. Back is handled explicitly for every overlay.
+- Dead duplicate implementations were removed (superseded city-config screen, unused best-window and model-accuracy wrappers, debug logging in the Material You resolver).
+
+### Known limitations
+- No device or emulator was available for this build; runtime behaviour, widget rendering, TalkBack and tablet layouts are unverified until the owner checklist is completed.
+- Widget colours come from a cached wallpaper palette and update when the app is opened.
+- Per-app language and the in-app language picker remain separate sources of truth.
+
 ## [1.7.0] - 2026-12-03
 
 Performance, reliability and efficiency. No feature removed, no forecast accuracy traded away.

@@ -1,13 +1,13 @@
 import React from 'react';
 import { t } from '../utils/i18n';
 import { F } from '../theme/typography';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   MapPin,
   Star,
   ChevronRight,
   } from '../utils/uiIcons';
-import { Overlay } from './Overlay';
+import { Overlay, mutedTextInk, panelTextInk } from './Overlay';
 import { ErrorState } from './ErrorState';
 import { haptics } from '../utils/haptics';
 import { formatLocationSubtitle } from '../api/openMeteo';
@@ -35,7 +35,24 @@ export function FavoritesSheet({
   ready,
   onCompare,
 }: FavoritesSheetProps) {
-  const inputColor = theme.isLight ? '#1C2431' : '#FFFFFF';
+  const inputColor = panelTextInk(theme);
+  const mutedInk = mutedTextInk(theme);
+
+  /**
+   * Removing a saved city is destructive and a single tap used to do it. The
+   * confirmation names the city so a mis-tap in a scrolling list is visible.
+   */
+  const confirmRemove = (city: GeoLocation) => {
+    haptics.warning();
+    Alert.alert(t('a11y_fav_remove'), city.name, [
+      { text: t('backup_cancel'), style: 'cancel' },
+      {
+        text: t('a11y_fav_remove'),
+        style: 'destructive',
+        onPress: () => onRemove(city.id),
+      },
+    ]);
+  };
 
   return (
     <Overlay theme={theme} visible={visible} onClose={onClose} panelStyle="bottom">
@@ -64,7 +81,13 @@ export function FavoritesSheet({
         ) : null}
       </View>
 
-      {!ready ? null : favorites.length === 0 ? (
+      {!ready ? (
+        // A blank sheet looked broken while the saved cities loaded.
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator color={theme.textSecondary} />
+          <Text style={[styles.loadingText, { color: mutedInk }]}>{t('detail_loading')}</Text>
+        </View>
+      ) : favorites.length === 0 ? (
         <ErrorState
           theme={theme}
           title={t('fav_none')}
@@ -100,18 +123,14 @@ export function FavoritesSheet({
                     <Text style={[styles.rowTitle, { color: inputColor }]} numberOfLines={1}>
                       {item.name}
                     </Text>
-                    <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]} numberOfLines={1}>
+                    <Text style={[styles.rowSubtitle, { color: mutedInk }]} numberOfLines={1}>
                       {formatLocationSubtitle(item) || 'Saved location'}
                     </Text>
                   </View>
                   <ChevronRight size={18} color={theme.textTertiary} strokeWidth={2.2} />
                 </Pressable>
                 <Pressable
-                  hitSlop={10}
-                  onPress={() => {
-                    haptics.warning();
-                    onRemove(item.id);
-                  }}
+                  onPress={() => confirmRemove(item)}
                   style={styles.iconButton}
                   accessibilityRole="button"
                   accessibilityLabel={`${t('a11y_fav_remove')}: ${item.name}`}
@@ -155,6 +174,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingVertical: 9,
     paddingHorizontal: 16,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   compareButtonText: {
     fontSize: 13.5,
@@ -162,6 +183,16 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingBottom: 36,
+  },
+  loadingWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    paddingVertical: 40,
+  },
+  loadingText: {
+    fontSize: 13,
+    fontFamily: F.medium,
   },
   rowWrapper: {
     paddingHorizontal: 16,
@@ -194,6 +225,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   iconButton: {
-    padding: 4,
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

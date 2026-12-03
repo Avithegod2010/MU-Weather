@@ -14,6 +14,8 @@ import type { ColorProp } from 'react-native-android-widget';
 import { describeWmo } from '../utils/wmo';
 import { usAqiBand } from '../utils/aqi';
 import { describeFreshness, widgetUpdatedLabel } from '../utils/widgetFreshness';
+import { DEFAULT_WIDGET_PREFERENCES, type WidgetPreferences } from '../utils/widgetPreferences';
+import type { WidgetPalette } from '../utils/widgetPalette';
 import type { CitySnapshot } from '../utils/citySnapshots';
 
 
@@ -30,7 +32,7 @@ interface WeatherWidgetCityProps {
   aqiLabel: string;
   aqiColor: ColorProp | null;
   /** Why there is nothing to draw, when hasData is false. */
-  emptyReason: 'not_configured' | 'no_data' | '';
+  emptyReason: 'not_configured' | 'no_data' | 'offline' | 'loading' | '';
   hasData: boolean;
   stale: boolean;
   /** Sky for the gradient and text tone. Placeholders omit it and use the night palette. */
@@ -38,6 +40,10 @@ interface WeatherWidgetCityProps {
   /** User-selected color theme key; when set, widgets use theme colours instead of sky colours. */
   themeKey?: string;
   isLight?: boolean;
+  /** Appearance preferences: accent, transparency, which details to show. */
+  prefs?: WidgetPreferences;
+  /** Concrete palette resolved by the task (wallpaper/accent aware). */
+  palette?: WidgetPalette;
 }
 
 /** `Band.color` is a plain string; the library needs a `#rrggbb` literal. */
@@ -52,8 +58,8 @@ function asWidgetColor(color: string | undefined): ColorProp | null {
  *
  * CHROME IS HARDCODED ENGLISH, matching every other widget component here - a
  * widget redraws in a headless background JS context where the stored language
- * may never have been hydrated. (The configuration screen that PICKS the city
- * runs in the app and IS localized; see WidgetCityConfigScreen.)
+ * may never have been hydrated. (The shared configuration screen that PICKS the
+ * city runs in the app and IS localized; see WidgetConfigScreen.)
  */
 export function WeatherWidgetCity({
   cityName,
@@ -73,12 +79,19 @@ export function WeatherWidgetCity({
   sky,
   themeKey,
   isLight,
+  prefs = DEFAULT_WIDGET_PREFERENCES,
+  palette,
 }: WeatherWidgetCityProps) {
-  const C = themeKey ? widgetPaletteForTheme(themeKey, isLight ?? true) : widgetPaletteFor(sky);
+  const C = palette ?? (themeKey ? widgetPaletteForTheme(themeKey, isLight ?? true) : widgetPaletteFor(sky));
+  const metrics = prefs.metrics;
   const emptyMessage =
     emptyReason === 'not_configured'
       ? t('widget_choose_city_hint')
-      : t('offline_banner_no_data');
+      : emptyReason === 'offline'
+        ? t('offline_banner_offline')
+        : emptyReason === 'loading'
+          ? t('widget_state_loading')
+          : t('offline_banner_no_data');
   return (
     <FlexWidget
       style={{
@@ -87,7 +100,7 @@ export function WeatherWidgetCity({
         flexDirection: 'column',
         borderRadius: WIDGET_CORNER_RADIUS,
         padding: 14,
-        backgroundGradient: widgetGradient(C),
+        backgroundGradient: widgetGradient(C, prefs.transparency),
       }}
       clickAction="OPEN_APP"
     >
@@ -102,7 +115,7 @@ export function WeatherWidgetCity({
               />
             </FlexWidget>
             <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {aqiLabel ? (
+              {aqiLabel && metrics.includes('aqi') ? (
                 <FlexWidget
                   style={{
                     backgroundColor: C.chip,
@@ -115,25 +128,31 @@ export function WeatherWidgetCity({
                   <TextWidget text={aqiLabel} style={{ fontSize: 10, color: aqiColor ?? C.text }} />
                 </FlexWidget>
               ) : null}
-              <FlexWidget
-                style={{ backgroundColor: C.chip, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}
-              >
-                <TextWidget
-                  text={`${rainChance}${precipitation ? ` · ${precipitation}` : ''}`}
-                  style={{ fontSize: 10, color: C.text }}
-                />
-              </FlexWidget>
+              {metrics.includes('rain') ? (
+                <FlexWidget
+                  style={{ backgroundColor: C.chip, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}
+                >
+                  <TextWidget
+                    text={`${rainChance}${precipitation ? ` · ${precipitation}` : ''}`}
+                    style={{ fontSize: 10, color: C.text }}
+                  />
+                </FlexWidget>
+              ) : null}
             </FlexWidget>
           </FlexWidget>
-          <TextWidget
-            text={temperature}
-            style={{ fontSize: 34, fontWeight: 'bold', color: C.text, marginTop: 4 }}
-          />
+          {metrics.includes('temp') ? (
+            <TextWidget
+              text={temperature}
+              style={{ fontSize: 34, fontWeight: 'bold', color: C.text, marginTop: 4 }}
+            />
+          ) : null}
           <TextWidget text={conditionLabel} style={{ fontSize: 12, color: C.subtle, marginTop: 1 }} />
-          <TextWidget
-            text={`H ${maxTemp}  ·  L ${minTemp}`}
-            style={{ fontSize: 12, color: C.text, marginTop: 6 }}
-          />
+          {metrics.includes('highlow') ? (
+            <TextWidget
+              text={`H ${maxTemp}  ·  L ${minTemp}`}
+              style={{ fontSize: 12, color: C.text, marginTop: 6 }}
+            />
+          ) : null}
           <FlexWidget
             style={{
               flexDirection: 'row',
@@ -189,13 +208,44 @@ const EMPTY_PROPS = {
 } as const;
 
 /** Placeholder for a widget the user has not pointed at a city yet. */
-export function renderCityWidgetUnconfigured(themeKey?: string, isLight?: boolean): React.JSX.Element {
-  return <WeatherWidgetCity {...EMPTY_PROPS} hours={[]} emptyReason="not_configured" themeKey={themeKey} isLight={isLight} />;
+export function renderCityWidgetUnconfigured(
+  themeKey?: string,
+  isLight?: boolean,
+  prefs: WidgetPreferences = DEFAULT_WIDGET_PREFERENCES,
+  palette?: WidgetPalette,
+): React.JSX.Element {
+  return (
+    <WeatherWidgetCity
+      {...EMPTY_PROPS}
+      hours={[]}
+      emptyReason="not_configured"
+      themeKey={themeKey}
+      isLight={isLight}
+      prefs={prefs}
+      palette={palette}
+    />
+  );
 }
 
 /** Placeholder for a configured city that has no snapshot yet. */
-export function renderCityWidgetNoData(themeKey?: string, isLight?: boolean): React.JSX.Element {
-  return <WeatherWidgetCity {...EMPTY_PROPS} hours={[]} emptyReason="no_data" themeKey={themeKey} isLight={isLight} />;
+export function renderCityWidgetNoData(
+  themeKey?: string,
+  isLight?: boolean,
+  prefs: WidgetPreferences = DEFAULT_WIDGET_PREFERENCES,
+  palette?: WidgetPalette,
+  emptyReason: 'no_data' | 'offline' | 'loading' = 'no_data',
+): React.JSX.Element {
+  return (
+    <WeatherWidgetCity
+      {...EMPTY_PROPS}
+      hours={[]}
+      emptyReason={emptyReason}
+      themeKey={themeKey}
+      isLight={isLight}
+      prefs={prefs}
+      palette={palette}
+    />
+  );
 }
 
 /** Builds the city widget from a stored per-city snapshot. */
@@ -212,11 +262,14 @@ export function renderCityWidgetFromSnapshot(
   snapshot: CitySnapshot,
   themeKey?: string,
   isLight?: boolean,
+  prefs: WidgetPreferences = DEFAULT_WIDGET_PREFERENCES,
+  palette?: WidgetPalette,
 ): React.JSX.Element {
   const { label } = describeWmo(snapshot.weatherCode);
   const { stale } = describeFreshness(snapshot.fetchedAt);
   const band = snapshot.usAqi === null ? null : usAqiBand(snapshot.usAqi);
-  const hours = snapshot.hours.slice(0, 4).map((hour) => ({
+  const hourCount = prefs.duration === 'long' ? 6 : 4;
+  const hours = snapshot.hours.slice(0, hourCount).map((hour) => ({
     time: hour.time,
     label: `${hour.time.slice(11, 13)}h`,
     temp: `${Math.round(hour.temperature)}°`,
@@ -230,6 +283,8 @@ export function renderCityWidgetFromSnapshot(
       emptyReason=""
       themeKey={themeKey}
       isLight={isLight}
+      prefs={prefs}
+      palette={palette}
       cityName={snapshot.cityName}
       temperature={`${Math.round(snapshot.temperature)}°`}
       conditionLabel={label}
