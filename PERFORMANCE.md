@@ -32,7 +32,17 @@ without removing native features, so that target stays a goal, not a promise.
 
 R8 and resource shrinking were off. v1.7.0 adds an opt-in config plugin for
 release builds only, with keep rules based on the native libraries actually
-shipped. **No post-build size number is claimed until an RC build is measured.**
+shipped.
+
+**First RC build (`feb2be80…`, commit `a1c68cc`): optimization did not run.**
+arm64 was 52.2 MB with dex still 11.80 MB and resources 3.43 MB, byte-for-byte
+the v1.6 values; Gradle logs contained no `:app:minifyReleaseWithR8` task. Root
+cause: the RN 0.86 template assigns `minifyEnabled enableMinifyInReleaseBuilds`
+and `shrinkResources …` *later* in the same `release {}` block, overriding the
+plugin's earlier lines. Fixed (`288ac68`) by injecting at the end of the block
+and setting the two properties in `android/gradle.properties`; a fresh local
+prebuild confirms the flags now come after the template assignments. A second
+RC build verifies the result.
 
 ### Device (proxy)
 
