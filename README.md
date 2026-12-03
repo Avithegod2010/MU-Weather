@@ -4,7 +4,7 @@
 
 <p><strong>See the weather now and when it’s likely to change.</strong></p>
 
-<p><strong><a href="https://github.com/Avithegod2010/MU-Weather/releases/download/v1.5.0/app-universal-release.apk">⬇️ Download APK v1.5.0</a></strong> · <a href="#screenshots">🌤️ See the forecasts</a> · <a href="https://avithegod2010.github.io/MU-Weather/">🌐 Project website ↗</a></p>
+<p><strong><a href="https://github.com/Avithegod2010/MU-Weather/releases/download/v1.6.0/app-universal-release.apk">⬇️ Download APK v1.6.0</a></strong> · <a href="#screenshots">🌤️ See the forecasts</a> · <a href="https://avithegod2010.github.io/MU-Weather/">🌐 Project website ↗</a></p>
 
 <p><sub>Material You weather for Android · No account, ads, tracking or API key</sub></p>
 
@@ -57,7 +57,7 @@
 
 ## ⬇️ Install
 
-Download the [universal APK](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.5.0/app-universal-release.apk) to your Android phone and open it to install. If you know your phone’s architecture, choose a smaller APK from the [release page](https://github.com/Avithegod2010/MU-Weather/releases/tag/v1.5.0).
+Download the [universal APK](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.6.0/app-universal-release.apk) to your Android phone and open it to install. If you know your phone’s architecture, choose a smaller APK from the [release page](https://github.com/Avithegod2010/MU-Weather/releases/tag/v1.6.0).
 
 <a name="-privacy--permissions"></a>
 
