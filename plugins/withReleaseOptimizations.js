@@ -24,6 +24,7 @@ const fs = require('fs');
 const path = require('path');
 
 const MARKER = 'withReleaseOptimizations:release';
+const PROPS_MARKER = 'withReleaseOptimizations:properties';
 
 const RELEASE_LINES = [
   `// ${MARKER} (managed by plugins/withReleaseOptimizations.js)`,
@@ -80,9 +81,17 @@ function injectReleaseGradle(contents) {
     const body = contents.slice(open + 1, close);
     const release = /\brelease\s*\{/.exec(body);
     if (release) {
-      // Extend an existing release {} instead of adding a second one.
-      const at = open + 1 + body.indexOf('{', release.index) + 1;
-      return contents.slice(0, at) + '\n' + indentedLines(12) + contents.slice(at);
+      // Extend the existing release {} at its END. The RN 0.86 template assigns
+      // `minifyEnabled enableMinifyInReleaseBuilds` and
+      // `shrinkResources enableShrinkResources...` later in that same block;
+      // injecting at the start would be silently overwritten by those lines
+      // (this actually shipped in the first RC and left R8 off).
+      const releaseOpen = open + 1 + body.indexOf('{', release.index);
+      const releaseClose = matchingBrace(contents, releaseOpen);
+      if (releaseClose < 0) throw new Error('withReleaseOptimizations: unbalanced release block');
+      return (
+        contents.slice(0, releaseClose) + '\n' + indentedLines(12) + '\n' + contents.slice(releaseClose)
+      );
     }
     return contents.slice(0, close) + '\n' + releaseBlock(4) + contents.slice(close);
   }
@@ -211,6 +220,21 @@ const PROGUARD_RULES = `# Managed by plugins/withReleaseOptimizations.js - regen
 // expo-notifications' SoundResolver and the widget's ResourceUtils resolve
 // resource names at runtime with Resources.getIdentifier(), which R8's resource
 // shrinker cannot see. Keep all raw resources (the 4 alarm tones, ~1.2 MB).
+/**
+ * The RN 0.86 app/build.gradle reads these two properties when deciding what
+ * value to assign in the release block. Setting both is belt-and-braces: even
+ * if a future template stops using our injected lines, R8 stays enabled.
+ */
+function injectGradleProperties(contents) {
+  if (contents.includes(PROPS_MARKER)) return contents;
+  const lines = [
+    `# ${PROPS_MARKER} (managed by plugins/withReleaseOptimizations.js)`,
+    'android.enableMinifyInReleaseBuilds=true',
+    'android.enableShrinkResourcesInReleaseBuilds=true',
+  ];
+  return `${contents.replace(/\s*$/, '')}\n${lines.join('\n')}\n`;
+}
+
 const KEEP_XML = `<?xml version="1.0" encoding="utf-8"?>
 <!-- Managed by plugins/withReleaseOptimizations.js - regenerated on every prebuild. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
@@ -227,11 +251,20 @@ module.exports = function withReleaseOptimizations(config) {
   return withDangerousMod(withGradle, [
     'android',
     async (mod) => {
-      const appDir = path.join(mod.modRequest.projectRoot, 'android', 'app');
+      const androidDir = path.join(mod.modRequest.projectRoot, 'android');
+      const appDir = path.join(androidDir, 'app');
       const rawDir = path.join(appDir, 'src', 'main', 'res', 'raw');
       fs.mkdirSync(rawDir, { recursive: true });
       fs.writeFileSync(path.join(appDir, 'proguard-rules.pro'), PROGUARD_RULES, 'utf8');
       fs.writeFileSync(path.join(rawDir, 'keep.xml'), KEEP_XML, 'utf8');
+      const propsFile = path.join(androidDir, 'gradle.properties');
+      if (fs.existsSync(propsFile)) {
+        fs.writeFileSync(
+          propsFile,
+          injectGradleProperties(fs.readFileSync(propsFile, 'utf8')),
+          'utf8',
+        );
+      }
       return mod;
     },
   ]);
