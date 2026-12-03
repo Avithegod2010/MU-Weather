@@ -40,9 +40,28 @@ the v1.6 values; Gradle logs contained no `:app:minifyReleaseWithR8` task. Root
 cause: the RN 0.86 template assigns `minifyEnabled enableMinifyInReleaseBuilds`
 and `shrinkResources …` *later* in the same `release {}` block, overriding the
 plugin's earlier lines. Fixed (`288ac68`) by injecting at the end of the block
-and setting the two properties in `android/gradle.properties`; a fresh local
-prebuild confirms the flags now come after the template assignments. A second
-RC build verifies the result.
+and setting the two properties in `android/gradle.properties`.
+
+**Second RC build (`06b1d443…`, commit `80f601d`): measured result.** Gradle
+logs now include `:app:minifyReleaseWithR8`.
+
+| APK | v1.6.0 | v1.7.0 RC2 | Change |
+|---|---:|---:|---:|
+| arm64 | 52.1 MB | **44.7 MB** | −7.4 MB (−14.2%) |
+| armeabi-v7a | 42.7 MB | 35.3 MB | −7.4 MB (−17.3%) |
+| x86_64 | 53.1 MB | 45.7 MB | −7.4 MB (−13.9%) |
+| universal | 132.9 MB | 125.5 MB | −7.4 MB (−5.6%) |
+
+arm64 dex: 11.80 → 4.83 MB (−59%); resources 3.43 → 3.34 MB; zip entries
+1557 → 1253. Native libraries (≈29.7 MB) plus the 4.91 MB Hermes bundle put a
+hard floor around 34.6 MB, so **sub-30 MB remains impossible without removing
+native features**. The APK still verifies: package/version/versionCode,
+signature (certificate `2c47a4a0…de30f`), 11/11 ASCII and 4/4 UTF-16 bundle
+markers, and all four ABI splits.
+
+**Important:** R8 shrinks bytecode; it does **not** prove runtime correctness.
+Skia charts, widgets, deep links and alarm sounds still need an on-device smoke
+test before this can ship.
 
 ### Device (proxy)
 

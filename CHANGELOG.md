@@ -14,7 +14,7 @@ Performance, reliability and efficiency. No feature removed, no forecast accurac
 - **Storage & cache screen** - reports the app's own AsyncStorage footprint and clears only an explicit allowlist of pure weather caches. Settings, journal, favourites, alerts and logs are never touched.
 - **Privacy-safe diagnostics** - the exported report omits city, coordinates and widget city names by default. An explicit Settings switch opts in. The report now lists each provider's last recorded successful update.
 - **Provider credits** - Open-Meteo, CAMS ENSEMBLE, CMIP6, marine model providers, RainViewer, MeteoAlarm/EUMETNET, MET Norway, NWS, ECCC and NOAA SWPC are credited in the app and in the documentation.
-- **R8 + resource shrinking for release builds** - a config plugin enables minification only for `release`, with keep rules grounded in the native libraries actually shipped. Verified by configuration probes; requires the release build and device smoke test before it can be claimed as measured.
+- **R8 + resource shrinking for release builds** - a config plugin enables minification only for `release`, with keep rules grounded in the native libraries actually shipped. Measured on the RC: arm64 52.1 → 44.7 MB, v7a 42.7 → 35.3 MB, x86_64 53.1 → 45.7 MB, universal 132.9 → 125.5 MB; dex 11.80 → 4.83 MB. A device smoke test is still required before this can ship.
 
 ### Changed
 - Repeated GET requests are deduplicated in flight and retried with exponential backoff on network failures, HTTP 429 and 5xx, honouring `Retry-After`. Other 4xx responses are never retried, and aborts stop immediately.
