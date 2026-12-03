@@ -686,7 +686,10 @@ export function SettingsSheet({
   const inspectCache = async () => {
     try {
       const keys = await AsyncStorage.getAllKeys();
-      const appKeys = keys.filter((key) => key.startsWith(CACHE_KEY_PREFIX));
+      // Count what the clear button actually removes. Counting every
+      // @mu_weather/* key would include settings and journals, making the
+      // "weather cache" figure larger than anything this action can free.
+      const appKeys = keys.filter((key) => key.startsWith(CACHE_KEY_PREFIX) && CACHE_KEYS.includes(key));
       let bytes = 0;
       if (appKeys.length > 0) {
         const entries = await AsyncStorage.multiGet(appKeys);
