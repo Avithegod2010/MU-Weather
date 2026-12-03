@@ -1061,6 +1061,10 @@ export function HomeScreen() {
                   haptics.select();
                   setMapOpen(true);
                 }}
+                // 38dp visual target with an 8dp slop: the visible chrome stays
+                // compact so the city name has room, while the touch area still
+                // clears the 48dp floor.
+                hitSlop={8}
                 style={({ pressed }) => [styles.iconButtonInner, pressed && { opacity: 0.6 }]}
                 accessibilityRole="button"
                 accessibilityLabel={t('a11y_open_map')}
@@ -1094,7 +1098,11 @@ export function HomeScreen() {
                     haptics.select();
                     setAlertsOpen(true);
                   }}
-                  style={({ pressed }) => [styles.iconButtonInner, pressed && { opacity: 0.6 }]}
+                  // 38dp visual target with an 8dp slop: the visible chrome stays
+                // compact so the city name has room, while the touch area still
+                // clears the 48dp floor.
+                hitSlop={8}
+                style={({ pressed }) => [styles.iconButtonInner, pressed && { opacity: 0.6 }]}
                   accessibilityRole="button"
                   accessibilityLabel={t('a11y_open_alerts')}
                 >
@@ -1107,7 +1115,11 @@ export function HomeScreen() {
                     haptics.select();
                     setSearchOpen(true);
                   }}
-                  style={({ pressed }) => [styles.iconButtonInner, pressed && { opacity: 0.6 }]}
+                  // 38dp visual target with an 8dp slop: the visible chrome stays
+                // compact so the city name has room, while the touch area still
+                // clears the 48dp floor.
+                hitSlop={8}
+                style={({ pressed }) => [styles.iconButtonInner, pressed && { opacity: 0.6 }]}
                   accessibilityRole="button"
                   accessibilityLabel={t('a11y_open_search')}
                 >
@@ -1120,7 +1132,11 @@ export function HomeScreen() {
                     haptics.select();
                     setSettingsOpen(true);
                   }}
-                  style={({ pressed }) => [styles.iconButtonInner, pressed && { opacity: 0.6 }]}
+                  // 38dp visual target with an 8dp slop: the visible chrome stays
+                // compact so the city name has room, while the touch area still
+                // clears the 48dp floor.
+                hitSlop={8}
+                style={({ pressed }) => [styles.iconButtonInner, pressed && { opacity: 0.6 }]}
                   accessibilityRole="button"
                   accessibilityLabel={t('a11y_open_settings')}
                 >
