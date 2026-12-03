@@ -18,6 +18,7 @@ import { Card } from './Card';
 import type { AppTheme } from '../theme/palettes';
 import type { Highlight, HighlightIcon } from '../utils/highlights';
 import { F } from '../theme/typography';
+import { seriesColor } from '../theme/tokens';
 
 interface HighlightsCardProps {
   theme: AppTheme;
@@ -39,15 +40,19 @@ const ICONS: Record<HighlightIcon, LucideIcon> = {
 export function HighlightsCard({ theme, highlights }: HighlightsCardProps) {
   if (!highlights.length) return null;
 
+  // `accent` is shared with the year-ago delta text, so it is text-grade: it
+  // clears 4.5:1 on cards and 3.6:1 on chips (theme/tokens.ts).
+  const iconColor = seriesColor('accent', theme);
+
   return (
     <Card theme={theme} title={t('card_highlights')} icon={Sparkles}>
       <View style={styles.stack}>
-        {highlights.map((highlight, index) => {
+        {highlights.map((highlight) => {
           const Icon = ICONS[highlight.icon];
           return (
-            <View key={index} style={styles.row}>
+            <View key={`${highlight.icon}:${highlight.text}`} style={styles.row}>
               <View style={[styles.iconChip, { backgroundColor: theme.chipBg }]}>
-                <Icon size={14} color={theme.accent} strokeWidth={2.2} />
+                <Icon size={14} color={iconColor} strokeWidth={2.2} />
               </View>
               <Text style={[styles.text, { color: theme.textPrimary }]}>{highlight.text}</Text>
             </View>

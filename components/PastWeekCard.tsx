@@ -21,6 +21,8 @@ import { MODEL_LABELS } from '../api/providers';
 import { currentStreak, longestStreak } from '../utils/streaks';
 import { haptics } from '../utils/haptics';
 import { F } from '../theme/typography';
+import { PILL, seriesColor } from '../theme/tokens';
+import { withAlpha } from '../utils/color';
 import type { AppTheme } from '../theme/palettes';
 import type { GeoLocation, PastDayActual } from '../api/types';
 
@@ -35,13 +37,7 @@ interface PastWeekCardProps {
   onRangeChange?: (range: 7 | 30 | 'accuracy') => void;
 }
 
-const PRECIP_COLOR = '#A5DBF9';
 const BAR_HEIGHT = 62;
-const GOOD_DELTA = '#5BC98C';
-const OK_DELTA = '#E8D05A';
-const BAD_DELTA = '#E85F5F';
-const MAX_LINE_COLOR = '#F5A962';
-const MIN_LINE_COLOR = '#6FA8DC';
 const SPARK_HEIGHT = 88;
 const SPARK_PADDING = 8;
 
@@ -66,11 +62,12 @@ function deltaChipText(actual: number, forecast: number): string {
   return `${diff > 0 ? '+' : '-'}${Math.abs(diff)}°`;
 }
 
-function deltaColor(diff: number): string {
+/** Forecast-miss chip. Status colours follow the resolved ink (theme/tokens.ts). */
+function deltaColor(diff: number, theme: AppTheme): string {
   const abs = Math.abs(diff);
-  if (abs <= 1) return GOOD_DELTA;
-  if (abs <= 3) return OK_DELTA;
-  return BAD_DELTA;
+  if (abs <= 1) return seriesColor('positive', theme);
+  if (abs <= 3) return seriesColor('warning', theme);
+  return seriesColor('negative', theme);
 }
 
 export function PastWeekCard({
@@ -112,7 +109,7 @@ export function PastWeekCard({
         <SlidingGroup
           theme={theme}
           activeIndex={[7, 30, 'accuracy'].indexOf(pastDaysRange)}
-          color={theme.isLight ? '#FFFFFF' : '#F4F6FA'}
+          color={PILL.fill}
           style={[styles.rangeRow, { backgroundColor: theme.chipBg }]}
         >
           {([7, 30, 'accuracy'] as const).map((option, index) => {
@@ -140,7 +137,7 @@ export function PastWeekCard({
                   minimumFontScale={0.75}
                   style={[
                     styles.rangeText,
-                    { color: active ? theme.textPrimary : theme.textTertiary },
+                    { color: active ? PILL.ink : theme.textTertiary },
                   ]}
                 >
                   {option === 'accuracy' ? t('accuracy_tab') : option}
@@ -219,7 +216,7 @@ function SevenDayBody({
                     <Text
                       style={[
                         styles.chipText,
-                        { color: deltaColor(day.tMax - forecast.tMax) },
+                        { color: deltaColor(day.tMax - forecast.tMax, theme) },
                       ]}
                     >
                       {deltaChipText(day.tMax, forecast.tMax)}
@@ -237,7 +234,7 @@ function SevenDayBody({
               </View>
               {day.precipSum >= 0.05 ? (
                 <View style={styles.rainRow}>
-                  <Droplet size={9} color={PRECIP_COLOR} strokeWidth={2.6} />
+                  <Droplet size={9} color={seriesColor('precipText', theme)} strokeWidth={2.6} />
                   <Text style={[styles.rainText, { color: theme.textSecondary }]}>
                     {formatPrecipValue(day.precipSum)}
                   </Text>
@@ -355,7 +352,7 @@ function AccuracyBody({
                 {shortDate(worst.date)}
               </Text>
               <View style={[styles.chip, { backgroundColor: theme.chipBg }]}>
-                <Text style={[styles.chipText, { color: deltaColor(worst.delta) }]}>
+                <Text style={[styles.chipText, { color: deltaColor(worst.delta, theme) }]}>
                   {deltaChipText(worst.delta * deltaScale, 0)}
                 </Text>
               </View>
@@ -375,11 +372,11 @@ function AccuracyBody({
 /* Model leaderboard: which global model has been closest lately       */
 /* ------------------------------------------------------------------ */
 
-/** Bar colour for a hit rate: 70 %+ green, 50 %+ amber, below that red. */
-function hitColor(rate: number): string {
-  if (rate >= 0.7) return GOOD_DELTA;
-  if (rate >= 0.5) return OK_DELTA;
-  return BAD_DELTA;
+/** Bar colour for a hit rate: 70 %+ positive, 50 %+ caution, below that negative. */
+function hitColor(rate: number, theme: AppTheme): string {
+  if (rate >= 0.7) return seriesColor('positive', theme);
+  if (rate >= 0.5) return seriesColor('warning', theme);
+  return seriesColor('negative', theme);
 }
 
 /** Switcher labels for the per-metric model leaderboard. */
@@ -409,7 +406,7 @@ function ModelLeaderboard({
     <SlidingGroup
       theme={theme}
       activeIndex={(MODEL_METRICS as readonly string[]).indexOf(metric)}
-      color={theme.isLight ? '#FFFFFF' : '#F4F6FA'}
+      color={PILL.fill}
       style={[styles.rangeRow, { backgroundColor: theme.chipBg }]}
     >
       {MODEL_METRICS.map((option, index) => {
@@ -434,7 +431,7 @@ function ModelLeaderboard({
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.75}
-              style={[styles.rangeText, { color: active ? theme.textPrimary : theme.textTertiary }]}
+              style={[styles.rangeText, { color: active ? PILL.ink : theme.textTertiary }]}
             >
               {label}
             </Text>
@@ -498,7 +495,7 @@ function ModelLeaderboard({
                     <View
                       style={[
                         styles.modelFill,
-                        { width: `${hitPct}%`, backgroundColor: hitColor(row.hitRate) },
+                        { width: `${hitPct}%`, backgroundColor: hitColor(row.hitRate, theme) },
                       ]}
                     />
                   </View>
@@ -587,7 +584,9 @@ function TempTrendSparkline({ theme, days }: { theme: AppTheme; days: PastDayAct
   const minPoints = toPoints(tempsMin);
   const hotIndex = tempsMax.indexOf(Math.max(...tempsMax));
   const coldIndex = tempsMin.indexOf(Math.min(...tempsMin));
-  const dotFill = theme.isLight ? '#FFFFFF' : '#F6F9FD';
+  const dotFill = theme.textPrimary;
+  const maxLineColor = seriesColor('temperature', theme);
+  const minLineColor = seriesColor('dewPoint', theme);
 
   if (width <= 0) {
     return <View style={styles.sparkSlot} onLayout={onLayout} />;
@@ -600,11 +599,11 @@ function TempTrendSparkline({ theme, days }: { theme: AppTheme; days: PastDayAct
         width={width}
         height={SPARK_HEIGHT}
         series={[
-          { color: MAX_LINE_COLOR, points: maxPoints, markers: [hotIndex] },
-          { color: MIN_LINE_COLOR, points: minPoints, markers: [coldIndex] },
+          { color: maxLineColor, points: maxPoints, markers: [hotIndex] },
+          { color: minLineColor, points: minPoints, markers: [coldIndex] },
         ]}
         bandPath={bandPath(maxPoints, minPoints)}
-        bandColor="rgba(245,169,98,0.1)"
+        bandColor={withAlpha(maxLineColor, 0.1)}
         columns={[]}
         dotFill={dotFill}
         dataKey={`past|${tempsMax.join(',')}|${tempsMin.join(',')}|${width}`}

@@ -1,5 +1,10 @@
 import type React from 'react';
-import { registerWidgetTaskHandler, requestWidgetUpdate, requestWidgetUpdateById } from 'react-native-android-widget';
+import {
+  registerWidgetTaskHandler,
+  requestWidgetUpdate,
+  requestWidgetUpdateById,
+  type WidgetRepresentation,
+} from 'react-native-android-widget';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { WeatherWidget, renderWeatherWidgetFromBundle } from '../components/WeatherWidget';
@@ -28,6 +33,21 @@ import {
   setLanguage,
   type LanguageKey,
 } from '../utils/i18n';
+import {
+  WIDGET_WALLPALETTE_KEY,
+  loadWidgetPreferences,
+  type WidgetName,
+  type WidgetPreferences,
+} from '../utils/widgetPreferences';
+import {
+  parseWallpaperStops,
+  resolveWidgetPalette,
+  widgetPaletteForStops,
+  widgetSky,
+  type WidgetPalette,
+  type WidgetSky,
+  type WidgetStops,
+} from '../utils/widgetPalette';
 import { TOPIC_KEYS } from '../config/tiles';
 import type { WeatherBundle } from '../api/types';
 
@@ -62,8 +82,7 @@ const FLAG_ACTIVITY_NEW_TASK = 0x10000000;
  * HomeScreen parses:
  *   - `openHour` -> muweather://hour/<ISO>  focuses that hour
  *   - `openTile` -> muweather://tile/<key>  opens that tile's deep-dive
- * Every path is validated here before it reaches the intent: a malformed value
- * would otherwise launch the app into nothing (or, worse, an unexpected route).
+ * Every path is validated here before it reaches the intent.
  */
 
 /** Deep-dive keys the app can open; single source: config/tiles.ts. */
@@ -96,18 +115,24 @@ async function openTileDeepLink(tile: unknown): Promise<void> {
 // Guard against duplicate registration during Fast Refresh.
 const globalScope = globalThis as typeof globalThis & { __muWidgetTaskDefined?: boolean };
 
-async function loadCachedBundle(): Promise<WeatherBundle | null> {
+type BundleState = { bundle: WeatherBundle | null; reason: 'ok' | 'empty' | 'offline' };
+
+async function loadBundleState(): Promise<BundleState> {
   try {
     const raw = await AsyncStorage.getItem(WEATHER_CACHE_KEY);
-    if (!raw) return null;
+    if (!raw) return { bundle: null, reason: 'empty' };
     const parsed = JSON.parse(raw) as WeatherBundle;
-    // Refuse caches older than 12 h - better a placeholder than stale weather.
-    if (!parsed || typeof parsed.fetchedAt !== 'number') return null;
-    if (Date.now() - parsed.fetchedAt > 12 * 60 * 60 * 1000) return null;
-    return parsed;
+    // Refuse caches older than 12 h - better an honest "Offline" than stale weather.
+    if (!parsed || typeof parsed.fetchedAt !== 'number') return { bundle: null, reason: 'empty' };
+    if (Date.now() - parsed.fetchedAt > 12 * 60 * 60 * 1000) return { bundle: null, reason: 'offline' };
+    return { bundle: parsed, reason: 'ok' };
   } catch {
-    return null;
+    return { bundle: null, reason: 'empty' };
   }
+}
+
+async function loadCachedBundle(): Promise<WeatherBundle | null> {
+  return (await loadBundleState()).bundle;
 }
 
 const NO_DATA_PROPS = {
@@ -138,13 +163,19 @@ const DASHBOARD_NO_DATA_PROPS = {
   stale: false,
 };
 
-async function loadWidgetSettings(): Promise<{ themeKey?: string; isLight?: boolean }> {
+interface WidgetSettings {
+  themeKey?: string;
+  themeMode: 'system' | 'light' | 'dark';
+}
+
+async function loadWidgetSettings(): Promise<WidgetSettings> {
+  const fallback: WidgetSettings = { themeMode: 'system' };
   try {
     const raw = await AsyncStorage.getItem(SETTINGS_CACHE_KEY);
-    if (!raw) return {};
+    if (!raw) return fallback;
     const parsed = JSON.parse(raw) as {
       colorTheme?: string;
-      themeMode?: 'system' | 'light' | 'dark';
+      themeMode?: string;
       language?: string;
       languageFollowsSystem?: boolean;
     };
@@ -155,21 +186,96 @@ async function loadWidgetSettings(): Promise<{ themeKey?: string; isLight?: bool
     if (candidate && LANGUAGES.some((option) => option.key === candidate)) {
       setLanguage(candidate as LanguageKey);
     }
-    const themeMode = parsed.themeMode ?? 'system';
-    const isLight = themeMode === 'light' || (themeMode === 'system' ? true : false);
-    return { themeKey: parsed.colorTheme, isLight };
+    const themeMode =
+      parsed.themeMode === 'light' || parsed.themeMode === 'dark' ? parsed.themeMode : 'system';
+    return { themeKey: parsed.colorTheme, themeMode };
   } catch {
-    return {};
+    return fallback;
   }
 }
 
-async function renderFromCache(): Promise<React.JSX.Element> {
-  const bundle = await loadCachedBundle();
-  const settings = await loadWidgetSettings();
-  if (!bundle) {
-    return <WeatherWidget {...NO_DATA_PROPS} themeKey={settings.themeKey} isLight={settings.isLight} />;
-  }
-  return renderWeatherWidgetFromBundle(bundle, settings.themeKey, settings.isLight);
+interface WidgetAppearance {
+  prefs: WidgetPreferences;
+  settings: WidgetSettings;
+  wallpaper: WidgetStops | null;
+}
+
+/**
+ * Everything a widget needs to resolve concrete colours. The task cannot call
+ * the native Material You module, so the app writes the two wallpaper tones to
+ * AsyncStorage; both trees are derived from the same tones with WCAG-aware
+ * contrast (utils/widgetPalette.ts).
+ */
+async function loadAppearance(name: WidgetName): Promise<WidgetAppearance> {
+  const [prefs, settings, rawWallpaper] = await Promise.all([
+    loadWidgetPreferences(name),
+    loadWidgetSettings(),
+    AsyncStorage.getItem(WIDGET_WALLPALETTE_KEY).catch(() => null),
+  ]);
+  return { prefs, settings, wallpaper: parseWallpaperStops(rawWallpaper) };
+}
+
+function resolvePalettes(appearance: WidgetAppearance, sky?: WidgetSky) {
+  const palette = (isLight: boolean): WidgetPalette =>
+    resolveWidgetPalette({
+      themeKey: appearance.settings.themeKey,
+      isLight,
+      accent: appearance.prefs.accent,
+      sky,
+      wallpaper: appearance.wallpaper
+        ? widgetPaletteForStops(appearance.wallpaper, isLight)
+        : null,
+    });
+  return { light: palette(true), dark: palette(false) };
+}
+
+/**
+ * The library supports light/dark render trees. A fixed app theme maps both
+ * slots to that theme's palette; only 'system' lets Android choose.
+ */
+function representation(
+  light: React.JSX.Element,
+  dark: React.JSX.Element,
+  themeMode: WidgetSettings['themeMode'],
+): WidgetRepresentation {
+  if (themeMode === 'light') return { light, dark: null };
+  if (themeMode === 'dark') return { light: dark, dark };
+  return { light, dark };
+}
+
+function emptyReasonFor(state: BundleState): 'no_data' | 'offline' | 'loading' {
+  if (state.reason === 'offline') return 'offline';
+  return state.reason === 'empty' ? 'loading' : 'no_data';
+}
+
+async function renderFromCache(): Promise<WidgetRepresentation> {
+  const state = await loadBundleState();
+  const appearance = await loadAppearance(WEATHER_WIDGET_NAME);
+  const { bundle } = state;
+  const palettes = resolvePalettes(
+    appearance,
+    bundle ? widgetSky(bundle.current.weatherCode, bundle.current.isDay) : undefined,
+  );
+  const make = (isLight: boolean): React.JSX.Element =>
+    bundle
+      ? renderWeatherWidgetFromBundle(
+          bundle,
+          appearance.settings.themeKey,
+          isLight,
+          appearance.prefs,
+          isLight ? palettes.light : palettes.dark,
+        )
+      : (
+        <WeatherWidget
+          {...NO_DATA_PROPS}
+          emptyReason={emptyReasonFor(state)}
+          themeKey={appearance.settings.themeKey}
+          isLight={isLight}
+          prefs={appearance.prefs}
+          palette={isLight ? palettes.light : palettes.dark}
+        />
+      );
+  return representation(make(true), make(false), appearance.settings.themeMode);
 }
 
 const SUN_NO_DATA_PROPS = {
@@ -184,31 +290,97 @@ const SUN_NO_DATA_PROPS = {
   stale: false,
 };
 
-async function renderFromCacheSun(): Promise<React.JSX.Element> {
-  const bundle = await loadCachedBundle();
-  const settings = await loadWidgetSettings();
-  if (!bundle) {
-    return <WeatherWidgetSun {...SUN_NO_DATA_PROPS} themeKey={settings.themeKey} isLight={settings.isLight} />;
-  }
-  return renderWeatherWidgetSunFromBundle(bundle, settings.themeKey, settings.isLight);
+async function renderFromCacheSun(): Promise<WidgetRepresentation> {
+  const state = await loadBundleState();
+  const appearance = await loadAppearance(WEATHER_WIDGET_NAME_SUN);
+  const { bundle } = state;
+  const palettes = resolvePalettes(
+    appearance,
+    bundle ? widgetSky(bundle.current.weatherCode, bundle.current.isDay) : undefined,
+  );
+  const make = (isLight: boolean): React.JSX.Element =>
+    bundle
+      ? renderWeatherWidgetSunFromBundle(
+          bundle,
+          appearance.settings.themeKey,
+          isLight,
+          appearance.prefs,
+          isLight ? palettes.light : palettes.dark,
+        )
+      : (
+        <WeatherWidgetSun
+          {...SUN_NO_DATA_PROPS}
+          emptyReason={emptyReasonFor(state)}
+          themeKey={appearance.settings.themeKey}
+          isLight={isLight}
+          prefs={appearance.prefs}
+          palette={isLight ? palettes.light : palettes.dark}
+        />
+      );
+  return representation(make(true), make(false), appearance.settings.themeMode);
 }
 
-async function renderFromCacheLarge(): Promise<React.JSX.Element> {
-  const bundle = await loadCachedBundle();
-  const settings = await loadWidgetSettings();
-  if (!bundle) {
-    return <WeatherWidgetLarge {...NO_DATA_PROPS} hours={[]} themeKey={settings.themeKey} isLight={settings.isLight} />;
-  }
-  return renderWeatherWidgetLargeFromBundle(bundle, settings.themeKey, settings.isLight);
+async function renderFromCacheLarge(): Promise<WidgetRepresentation> {
+  const state = await loadBundleState();
+  const appearance = await loadAppearance(WEATHER_WIDGET_NAME_LARGE);
+  const { bundle } = state;
+  const palettes = resolvePalettes(
+    appearance,
+    bundle ? widgetSky(bundle.current.weatherCode, bundle.current.isDay) : undefined,
+  );
+  const make = (isLight: boolean): React.JSX.Element =>
+    bundle
+      ? renderWeatherWidgetLargeFromBundle(
+          bundle,
+          appearance.settings.themeKey,
+          isLight,
+          appearance.prefs,
+          isLight ? palettes.light : palettes.dark,
+        )
+      : (
+        <WeatherWidgetLarge
+          {...NO_DATA_PROPS}
+          hours={[]}
+          emptyReason={emptyReasonFor(state)}
+          themeKey={appearance.settings.themeKey}
+          isLight={isLight}
+          prefs={appearance.prefs}
+          palette={isLight ? palettes.light : palettes.dark}
+        />
+      );
+  return representation(make(true), make(false), appearance.settings.themeMode);
 }
 
-async function renderFromCacheDashboard(): Promise<React.JSX.Element> {
-  const bundle = await loadCachedBundle();
-  const settings = await loadWidgetSettings();
-  if (!bundle) {
-    return <WeatherWidgetDashboard {...DASHBOARD_NO_DATA_PROPS} hours={[]} days={[]} themeKey={settings.themeKey} isLight={settings.isLight} />;
-  }
-  return renderWeatherWidgetDashboardFromBundle(bundle, settings.themeKey, settings.isLight);
+async function renderFromCacheDashboard(): Promise<WidgetRepresentation> {
+  const state = await loadBundleState();
+  const appearance = await loadAppearance(WEATHER_WIDGET_NAME_DASHBOARD);
+  const { bundle } = state;
+  const palettes = resolvePalettes(
+    appearance,
+    bundle ? widgetSky(bundle.current.weatherCode, bundle.current.isDay) : undefined,
+  );
+  const make = (isLight: boolean): React.JSX.Element =>
+    bundle
+      ? renderWeatherWidgetDashboardFromBundle(
+          bundle,
+          appearance.settings.themeKey,
+          isLight,
+          appearance.prefs,
+          isLight ? palettes.light : palettes.dark,
+        )
+      : (
+        <WeatherWidgetDashboard
+          {...DASHBOARD_NO_DATA_PROPS}
+          hours={[]}
+          days={[]}
+          emptyReason={emptyReasonFor(state)}
+          themeKey={appearance.settings.themeKey}
+          isLight={isLight}
+          prefs={appearance.prefs}
+          palette={isLight ? palettes.light : palettes.dark}
+        />
+      );
+  return representation(make(true), make(false), appearance.settings.themeMode);
 }
 
 /**
@@ -216,28 +388,73 @@ async function renderFromCacheDashboard(): Promise<React.JSX.Element> {
  * stale kept) and renders the newest OBSERVED frame's tiles centred on the
  * cached bundle's location. No bundle = nothing to centre on -> placeholder.
  */
-async function renderFromCacheRadar(): Promise<React.JSX.Element> {
-  const bundle = await loadCachedBundle();
+async function renderFromCacheRadar(): Promise<WidgetRepresentation> {
+  const state = await loadBundleState();
   const frame = await getWidgetRadarFrameSet();
-  if (!frame) return renderRadarWidgetUnavailable(false);
-  return renderRadarWidgetFromBundle(bundle, frame.frameSet, frame.stale, frame.frameSet ? Date.now() : null);
+  const appearance = await loadAppearance(WEATHER_WIDGET_NAME_RADAR);
+  const { bundle } = state;
+  const palettes = resolvePalettes(
+    appearance,
+    bundle ? widgetSky(bundle.current.weatherCode, bundle.current.isDay) : undefined,
+  );
+  const make = (isLight: boolean): React.JSX.Element => {
+    const palette = isLight ? palettes.light : palettes.dark;
+    if (!frame) {
+      return renderRadarWidgetUnavailable(false, appearance.prefs, palette, 'loading');
+    }
+    return renderRadarWidgetFromBundle(
+      bundle,
+      frame.frameSet,
+      frame.stale,
+      frame.frameSet ? Date.now() : null,
+      appearance.prefs,
+      palette,
+    );
+  };
+  return representation(make(true), make(false), appearance.settings.themeMode);
 }
 
 /**
- * Redraw ONE multi-city widget instance.
- *
- * The per-instance path is necessary because each placed widget shows a
- * different city, so a name-only `requestWidgetUpdate` (which would redraw every
- * instance identically) cannot be used here.
+ * Redraw ONE multi-city widget instance. Each placed widget shows a different
+ * city, so a name-only `requestWidgetUpdate` cannot be used here. The city
+ * assignment stays in @mu_weather/widget_cities_v1; preferences only change
+ * how that data is drawn.
  */
-export async function renderCityWidgetInstance(widgetId: number): Promise<React.JSX.Element> {
-  const settings = await loadWidgetSettings();
+export async function renderCityWidgetInstance(widgetId: number): Promise<WidgetRepresentation> {
+  const appearance = await loadAppearance(WEATHER_WIDGET_NAME_CITY);
   const city = await loadWidgetCity(widgetId);
-  if (!city) return renderCityWidgetUnconfigured(settings.themeKey, settings.isLight);
-  const snapshot = await loadCitySnapshot(city.id);
-  return snapshot
-    ? renderCityWidgetFromSnapshot(snapshot, settings.themeKey, settings.isLight)
-    : renderCityWidgetNoData(settings.themeKey, settings.isLight);
+  const snapshot = city ? await loadCitySnapshot(city.id) : null;
+  const palettes = resolvePalettes(
+    appearance,
+    snapshot ? widgetSky(snapshot.weatherCode, true) : undefined,
+  );
+  const make = (isLight: boolean): React.JSX.Element => {
+    const palette = isLight ? palettes.light : palettes.dark;
+    if (!city) {
+      return renderCityWidgetUnconfigured(
+        appearance.settings.themeKey,
+        isLight,
+        appearance.prefs,
+        palette,
+      );
+    }
+    return snapshot
+      ? renderCityWidgetFromSnapshot(
+          snapshot,
+          appearance.settings.themeKey,
+          isLight,
+          appearance.prefs,
+          palette,
+        )
+      : renderCityWidgetNoData(
+          appearance.settings.themeKey,
+          isLight,
+          appearance.prefs,
+          palette,
+          'loading',
+        );
+  };
+  return representation(make(true), make(false), appearance.settings.themeMode);
 }
 
 if (!globalScope.__muWidgetTaskDefined) {
@@ -263,12 +480,9 @@ if (!globalScope.__muWidgetTaskDefined) {
       return;
     }
     // WIDGET_ADDED / WIDGET_UPDATE / WIDGET_RESIZED all redraw from cache.
-    // The handler is shared by all three widget names - render the matching
-    // layout for whichever one fired.
     // Stamp "a widget rendered" first: the SYSTEM only invokes this handler
     // while a widget is placed, so a recent stamp is the app's only signal
-    // (the library exposes no placed-widget state) that widgets are in use
-    // and the background task should keep the bundle fresh for them.
+    // that widgets are in use and the background task should keep data fresh.
     void stampWidgetRendered(widgetInfo.widgetName);
     if (widgetInfo.widgetName === WEATHER_WIDGET_NAME_LARGE) {
       renderWidget(await renderFromCacheLarge());
@@ -283,7 +497,6 @@ if (!globalScope.__muWidgetTaskDefined) {
       return;
     }
     if (widgetInfo.widgetName === WEATHER_WIDGET_NAME_CITY) {
-      // Per-instance: each city widget resolves its own configured city.
       renderWidget(await renderCityWidgetInstance(widgetInfo.widgetId));
       return;
     }
@@ -297,10 +510,8 @@ if (!globalScope.__muWidgetTaskDefined) {
 
 /**
  * Redraw every placed widget from the cached bundle. Called whenever the app
- * writes a fresh weather bundle, so the widgets always mirror app data.
- *
- * The multi-city widget is redrawn PER INSTANCE (each shows a different city),
- * so it is handled separately from the name-keyed updates below.
+ * writes a fresh weather bundle AND when a configuration sheet saves, so the
+ * widgets always mirror app data and appearance.
  */
 export async function refreshWeatherWidgets(): Promise<void> {
   const updates = [

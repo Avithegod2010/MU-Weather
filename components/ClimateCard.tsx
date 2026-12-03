@@ -5,6 +5,7 @@ import { Droplet, Thermometer } from '../utils/uiIcons';
 import { Card } from './Card';
 import { formatPrecip, formatTemp, getUnits } from '../utils/format';
 import { F } from '../theme/typography';
+import { seriesColor } from '../theme/tokens';
 import type { AppTheme } from '../theme/palettes';
 import type { MonthlyNormal } from '../api/types';
 
@@ -20,7 +21,7 @@ interface ClimateCardProps {
   todayTMax?: number | null;
 }
 
-const PRECIP_COLOR = '#A5DBF9';
+/** Removed: rain colour now comes from the theme-aware series tokens. */
 /** |today's high - monthly mean high| below this reads as "typical". */
 const TYPICAL_THRESHOLD_C = 2;
 
@@ -72,7 +73,7 @@ export function ClimateCard({ theme, months, todayTMax = null }: ClimateCardProp
         <Text style={[styles.deltaLine, { color: theme.textSecondary }]}>{deltaLine}</Text>
       ) : null}
       <View style={styles.rainRow}>
-        <Droplet size={11} color={PRECIP_COLOR} strokeWidth={2.4} />
+        <Droplet size={11} color={seriesColor('precipLight', theme)} strokeWidth={2.4} />
         <Text style={[styles.rainText, { color: theme.textSecondary }]}>
           {t('climate_rain_normal').replace('{n}', formatPrecip(current.precipMean))}
         </Text>

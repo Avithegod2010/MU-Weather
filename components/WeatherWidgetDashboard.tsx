@@ -14,6 +14,8 @@ import type { DayPoint, WeatherBundle } from '../api/types';
 import { describeWmo } from '../utils/wmo';
 import { usAqiBand } from '../utils/aqi';
 import { describeFreshness, widgetUpdatedLabel } from '../utils/widgetFreshness';
+import { DEFAULT_WIDGET_PREFERENCES, type WidgetPreferences } from '../utils/widgetPreferences';
+import type { WidgetPalette } from '../utils/widgetPalette';
 
 
 /** Short weekday names, hardcoded English like the rest of the widget chrome. */
@@ -46,6 +48,8 @@ interface WeatherWidgetDashboardProps {
   clockLabel: string;
   hours: DashboardHour[];
   days: DashboardDay[];
+  /** Optional compact line for the extra metrics (feels / wind / UV). */
+  metricsLine?: string;
   /** AQI chip text ("AQI 42") or '' when the bundle has no AQI data. */
   aqiLabel: string;
   /** Band colour for the AQI chip, or null when there is no chip. */
@@ -57,6 +61,12 @@ interface WeatherWidgetDashboardProps {
   /** User-selected color theme key; when set, widgets use theme colours instead of sky colours. */
   themeKey?: string;
   isLight?: boolean;
+  /** Appearance preferences: accent, transparency, which details to show. */
+  prefs?: WidgetPreferences;
+  /** Concrete palette resolved by the task (wallpaper/accent aware). */
+  palette?: WidgetPalette;
+  /** Why there is nothing to draw, when hasData is false. */
+  emptyReason?: 'no_data' | 'offline' | 'loading' | '';
 }
 
 /**
@@ -88,6 +98,7 @@ export function WeatherWidgetDashboard({
   clockLabel,
   hours,
   days,
+  metricsLine,
   aqiLabel,
   aqiColor,
   hasData,
@@ -95,8 +106,18 @@ export function WeatherWidgetDashboard({
   sky,
   themeKey,
   isLight,
+  prefs = DEFAULT_WIDGET_PREFERENCES,
+  palette,
+  emptyReason = 'no_data',
 }: WeatherWidgetDashboardProps) {
-  const C = themeKey ? widgetPaletteForTheme(themeKey, isLight ?? true) : widgetPaletteFor(sky);
+  const C = palette ?? (themeKey ? widgetPaletteForTheme(themeKey, isLight ?? true) : widgetPaletteFor(sky));
+  const metrics = prefs.metrics;
+  const emptyMessage =
+    emptyReason === 'offline'
+      ? t('offline_banner_offline')
+      : emptyReason === 'loading'
+        ? t('widget_state_loading')
+        : t('offline_banner_no_data');
   return (
     <FlexWidget
       style={{
@@ -105,7 +126,7 @@ export function WeatherWidgetDashboard({
         flexDirection: 'column',
         borderRadius: WIDGET_CORNER_RADIUS,
         padding: 14,
-        backgroundGradient: widgetGradient(C),
+        backgroundGradient: widgetGradient(C, prefs.transparency),
       }}
       clickAction="OPEN_APP"
     >
@@ -121,7 +142,7 @@ export function WeatherWidgetDashboard({
               />
             </FlexWidget>
             <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {aqiLabel ? (
+              {aqiLabel && metrics.includes('aqi') ? (
                 <FlexWidget
                   style={{
                     backgroundColor: C.chip,
@@ -137,31 +158,35 @@ export function WeatherWidgetDashboard({
                   <TextWidget text={aqiLabel} style={{ fontSize: 10, color: aqiColor ?? C.text }} />
                 </FlexWidget>
               ) : null}
-              <FlexWidget
-                style={{
-                  backgroundColor: C.chip,
-                  borderRadius: 999,
-                  paddingHorizontal: 8,
-                  paddingVertical: 2,
-                }}
-                clickAction="openTile"
-                clickActionData={{ tile: 'precipitation' }}
-                accessibilityLabel={`Rain ${rainChance}${precipitation ? `, ${precipitation}` : ''}`}
-              >
-                <TextWidget
-                  text={`${rainChance}${precipitation ? ` · ${precipitation}` : ''}`}
-                  style={{ fontSize: 10, color: C.text }}
-                />
-              </FlexWidget>
+              {metrics.includes('rain') ? (
+                <FlexWidget
+                  style={{
+                    backgroundColor: C.chip,
+                    borderRadius: 999,
+                    paddingHorizontal: 8,
+                    paddingVertical: 2,
+                  }}
+                  clickAction="openTile"
+                  clickActionData={{ tile: 'precipitation' }}
+                  accessibilityLabel={`Rain ${rainChance}${precipitation ? `, ${precipitation}` : ''}`}
+                >
+                  <TextWidget
+                    text={`${rainChance}${precipitation ? ` · ${precipitation}` : ''}`}
+                    style={{ fontSize: 10, color: C.text }}
+                  />
+                </FlexWidget>
+              ) : null}
             </FlexWidget>
           </FlexWidget>
           {/* Current conditions + the coarse local-time block. */}
           <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
             <FlexWidget style={{ flexDirection: 'column', flex: 1 }}>
-              <TextWidget
-                text={temperature}
-                style={{ fontSize: 32, fontWeight: 'bold', color: C.text }}
-              />
+              {metrics.includes('temp') ? (
+                <TextWidget
+                  text={temperature}
+                  style={{ fontSize: 32, fontWeight: 'bold', color: C.text }}
+                />
+              ) : null}
               <TextWidget text={conditionLabel} style={{ fontSize: 11, color: C.subtle, marginTop: 1 }} />
             </FlexWidget>
             <FlexWidget style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
@@ -169,8 +194,12 @@ export function WeatherWidgetDashboard({
                 text={clockLabel}
                 style={{ fontSize: 15, fontWeight: 'bold', color: C.text }}
               />
-              <TextWidget text={`H ${maxTemp}`} style={{ fontSize: 11, color: C.text, marginTop: 3 }} />
-              <TextWidget text={`L ${minTemp}`} style={{ fontSize: 11, color: C.subtle, marginTop: 2 }} />
+              {metrics.includes('highlow') ? (
+                <>
+                  <TextWidget text={`H ${maxTemp}`} style={{ fontSize: 11, color: C.text, marginTop: 3 }} />
+                  <TextWidget text={`L ${minTemp}`} style={{ fontSize: 11, color: C.subtle, marginTop: 2 }} />
+                </>
+              ) : null}
               <TextWidget
                 text={updatedLabel}
                 style={{
@@ -182,6 +211,9 @@ export function WeatherWidgetDashboard({
               />
             </FlexWidget>
           </FlexWidget>
+          {metricsLine ? (
+            <TextWidget text={metricsLine} style={{ fontSize: 9, color: C.subtle, marginTop: 2 }} />
+          ) : null}
 
           {/* Hourly strip - wider than the 4x2 because this cell is 3 rows tall. */}
           <FlexWidget
@@ -234,7 +266,7 @@ export function WeatherWidgetDashboard({
         <>
           <TextWidget text="MU Weather" style={{ fontSize: 15, fontWeight: 'bold', color: C.text }} />
           <TextWidget
-            text={t('widget_open_app')}
+            text={emptyMessage}
             style={{ fontSize: 11, color: C.subtle, marginTop: 4 }}
           />
         </>
@@ -287,6 +319,8 @@ export function renderWeatherWidgetDashboardFromBundle(
   bundle: WeatherBundle,
   themeKey?: string,
   isLight?: boolean,
+  prefs: WidgetPreferences = DEFAULT_WIDGET_PREFERENCES,
+  palette?: WidgetPalette,
 ): React.JSX.Element {
   const today = bundle.daily[0];
   const { label } = describeWmo(bundle.current.weatherCode);
@@ -297,18 +331,26 @@ export function renderWeatherWidgetDashboardFromBundle(
   // the air-quality request failed (bundle.aqi is null) or has no US reading.
   const usAqi = bundle.aqi?.usAqi ?? null;
   const band = usAqi === null ? null : usAqiBand(usAqi);
-  const hours: DashboardHour[] = bundle.hourly.slice(0, 6).map((hour) => ({
+  const long = prefs.duration === 'long';
+  const hours: DashboardHour[] = bundle.hourly.slice(0, long ? 8 : 6).map((hour) => ({
     time: hour.time,
     label: `${hour.time.slice(11, 13)}h`,
     temp: `${Math.round(hour.temperature)}°`,
     rain: `${Math.round(hour.precipProbability)}%`,
   }));
-  const days: DashboardDay[] = bundle.daily.slice(0, 5).map((day: DayPoint) => ({
+  const days: DashboardDay[] = bundle.daily.slice(0, long ? 7 : 5).map((day: DayPoint) => ({
     date: day.date,
     label: localDayLabel(day.date),
     high: `${Math.round(day.tMax)}°`,
     low: `${Math.round(day.tMin)}°`,
   }));
+  const extra: string[] = [];
+  if (prefs.metrics.includes('feels')) extra.push(`Feels ${Math.round(bundle.current.apparentTemperature)}°`);
+  if (prefs.metrics.includes('wind')) extra.push(`Wind ${Math.round(bundle.current.windSpeed)} km/h`);
+  if (prefs.metrics.includes('uv')) {
+    const uv = bundle.hourly[0]?.uvIndex;
+    if (typeof uv === 'number') extra.push(`UV ${Math.round(uv)}`);
+  }
   return (
     <WeatherWidgetDashboard
       sky={widgetSky(bundle.current.weatherCode, bundle.current.isDay)}
@@ -316,6 +358,9 @@ export function renderWeatherWidgetDashboardFromBundle(
       stale={stale}
       themeKey={themeKey}
       isLight={isLight}
+      prefs={prefs}
+      palette={palette}
+      metricsLine={extra.join('  ·  ')}
       cityName={bundle.location.name}
       temperature={`${Math.round(bundle.current.temperature)}°`}
       conditionLabel={label}

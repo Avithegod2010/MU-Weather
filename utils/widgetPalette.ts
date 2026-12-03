@@ -12,9 +12,17 @@
 import { getPalette, type WeatherCondition } from '../theme/palettes';
 import { COLOR_THEMES, type ColorThemeKey } from '../config/colorThemes';
 import { describeWmo } from './wmo';
+import type { WidgetAccent } from './widgetPreferences';
 
 /** Hex colour in the form react-native-android-widget accepts (`ColorProp`). */
 export type WidgetColor = `#${string}`;
+
+/**
+ * A widget surface colour. The library also accepts `rgba(...)` literals, which
+ * is the only way to express the user's transparency setting in a RemoteViews
+ * background (there are no `?attr` references in a widget).
+ */
+export type WidgetSurfaceColor = WidgetColor | `rgba(${number}, ${number}, ${number}, ${number})`;
 
 export interface WidgetPalette {
   /** Top of the background gradient. */
@@ -56,6 +64,7 @@ const WHITE: WidgetColor = '#FFFFFF';
 const INK: WidgetColor = '#14213F';
 const BLACK: WidgetColor = '#000000';
 const SAFE_FALLBACK: WidgetColor = '#2F5597';
+const HEX = /^#[0-9a-fA-F]{6}$/;
 // WCAG AA is 4.5:1. The small margin keeps rounding in the hex channels from dipping below it.
 const AA_CONTRAST = 4.6;
 
@@ -90,8 +99,114 @@ export function widgetPaletteFor(sky?: WidgetSky): WidgetPalette {
 }
 
 /** Top-to-bottom gradient in the shape react-native-android-widget expects. */
-export function widgetGradient(palette: Pick<WidgetPalette, 'bgFrom' | 'bgTo'>) {
-  return { from: palette.bgFrom, to: palette.bgTo, orientation: 'TOP_BOTTOM' as const };
+export function widgetGradient(
+  palette: Pick<WidgetPalette, 'bgFrom' | 'bgTo'>,
+  transparency = 0,
+) {
+  return {
+    from: widgetSurfaceColor(palette.bgFrom, transparency),
+    to: widgetSurfaceColor(palette.bgTo, transparency),
+    orientation: 'TOP_BOTTOM' as const,
+  };
+}
+
+/**
+ * Turn an opaque palette colour into the literal RemoteViews can draw.
+ * Transparency is 0 (opaque) to 100 (fully see-through); non-finite values and
+ * malformed hex degrade to the original colour rather than emitting bad XML.
+ */
+export function widgetSurfaceColor(color: WidgetColor, transparency: number): WidgetSurfaceColor {
+  if (!HEX.test(color) || !Number.isFinite(transparency)) return color;
+  const amount = Math.max(0, Math.min(100, Math.round(transparency)));
+  if (amount === 0) return color;
+  const alpha = Math.round((1 - amount / 100) * 100) / 100;
+  const r = parseInt(color.slice(1, 3), 16);
+  const g = parseInt(color.slice(3, 5), 16);
+  const b = parseInt(color.slice(5, 7), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+/** Build a contrast-checked palette from two concrete background tones. Pure. */
+function paletteFromStops(fromRaw: string, toRaw: string, isLight: boolean): WidgetPalette {
+  const from = asHex(fromRaw);
+  const to = asHex(toRaw);
+  const text = isLight ? INK : WHITE;
+  return {
+    bgFrom: legibleStop(from, text),
+    bgTo: legibleStop(to, text),
+    text,
+    subtle: legibleSubtle(mix(text, to, 0.2), text, [from, to]),
+    chip: mix(to, WHITE, isLight ? 0.16 : 0.55),
+    strip: mix(to, BLACK, isLight ? 0.2 : 0.06),
+    // The warm warning tone must stay legible against a light or dark surface.
+    stale: isLight ? '#9A5B00' : '#F5B82E',
+    gold: isLight ? '#8A5A00' : '#F2C65E',
+  };
+}
+
+/** Palette for a user-chosen accent colour. Pure; invalid accents fail closed. */
+export function widgetPaletteForAccent(accent: string, isLight: boolean): WidgetPalette {
+  if (!HEX.test(accent)) return WIDGET_FALLBACK_PALETTE;
+  const base = asHex(accent);
+  const away = isLight ? WHITE : BLACK;
+  return paletteFromStops(
+    mix(base, away, isLight ? 0.62 : 0.3),
+    mix(base, away, isLight ? 0.44 : 0.5),
+    isLight,
+  );
+}
+
+/**
+ * Turn the app's JSON wallpaper-tone cache into a widget palette.
+ * The shape is `{ bgFrom: '#RRGGBB', bgTo: '#RRGGBB' }`; anything else yields
+ * null so the task falls back to its static theme palette.
+ */
+export interface WidgetStops {
+  bgFrom: WidgetColor;
+  bgTo: WidgetColor;
+}
+
+/** Parse the raw JSON written by the app's Material You bridge. Pure. */
+export function parseWallpaperStops(raw: string | null): WidgetStops | null {
+  if (!raw) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const row = value as { bgFrom?: unknown; bgTo?: unknown };
+    if (typeof row.bgFrom !== 'string' || typeof row.bgTo !== 'string') return null;
+    if (!HEX.test(row.bgFrom) || !HEX.test(row.bgTo)) return null;
+    return { bgFrom: asHex(row.bgFrom), bgTo: asHex(row.bgTo) };
+  } catch {
+    return null;
+  }
+}
+
+/** Contrast-checked palette for stored wallpaper tones in light or dark mode. Pure. */
+export function widgetPaletteForStops(stops: WidgetStops, isLight: boolean): WidgetPalette {
+  return paletteFromStops(stops.bgFrom, stops.bgTo, isLight);
+}
+
+/** Convenience for callers that only need the light-mode palette. */
+export function parseWallpaperPalette(raw: string | null): WidgetPalette | null {
+  const stops = parseWallpaperStops(raw);
+  return stops ? widgetPaletteForStops(stops, true) : null;
+}
+
+/**
+ * Resolve the palette a widget tree should draw with: a user accent wins,
+ * then the stored wallpaper tones, then the selected theme, then the sky.
+ */
+export function resolveWidgetPalette(input: {
+  themeKey?: string;
+  isLight: boolean;
+  accent: WidgetAccent;
+  sky?: WidgetSky;
+  wallpaper?: WidgetPalette | null;
+}): WidgetPalette {
+  if (input.accent !== 'dynamic') return widgetPaletteForAccent(input.accent, input.isLight);
+  if (input.wallpaper) return input.wallpaper;
+  if (input.themeKey) return widgetPaletteForTheme(input.themeKey, input.isLight);
+  return widgetPaletteFor(input.sky);
 }
 
 function asHex(value: string): WidgetColor {
@@ -112,7 +227,9 @@ function mix(from: string, to: string, amount: number): WidgetColor {
 function legibleStop(stop: WidgetColor, text: WidgetColor): WidgetColor {
   const away = text === WHITE ? BLACK : WHITE;
   let color = stop;
-  for (let step = 0; step < 20 && contrast(text, color) < AA_CONTRAST; step += 1) {
+  // 48 steps of 5% comfortably reach the opposite end for extreme accents;
+  // the loop exits as soon as AA is met.
+  for (let step = 0; step < 48 && contrast(text, color) < AA_CONTRAST; step += 1) {
     color = mix(color, away, 0.05);
   }
   return color;

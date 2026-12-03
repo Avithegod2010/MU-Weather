@@ -11,6 +11,7 @@ import type { AppTheme } from '../theme/palettes';
 import { WeatherIcon } from './WeatherIcon';
 import { formatDayLabel, formatTemp, tempColor } from '../utils/format';
 import { F } from '../theme/typography';
+import { RADIUS, seriesColor, skyInk } from '../theme/tokens';
 import type { DayPoint } from '../api/types';
 
 interface DailyForecastProps {
@@ -21,7 +22,6 @@ interface DailyForecastProps {
 }
 
 const PREVIEW_COUNT = 7;
-const PRECIP_COLOR = '#A5DBF9';
 
 export const DailyForecast = React.memo(function DailyForecast({
   theme,
@@ -29,6 +29,10 @@ export const DailyForecast = React.memo(function DailyForecast({
   onPressDay,
 }: DailyForecastProps) {
   const [expanded, setExpanded] = useState(false);
+  const compact = theme.density === 'compact';
+  // The rain percentage and its droplet are the only coloured text here; they
+  // follow the ink rather than the sky (see theme/tokens.ts).
+  const rainInk = seriesColor('precipText', theme);
 
   // Memoize visible days slice based on expanded state and days array.
   const visible = useMemo(
@@ -54,7 +58,15 @@ export const DailyForecast = React.memo(function DailyForecast({
   const hasMore = days.length > PREVIEW_COUNT;
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        // A real surface, matching Card: the week used to be drawn straight on
+        // the sky, which left every row label at the mercy of the gradient.
+        { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+        compact && styles.containerCompact,
+      ]}
+    >
       {visible.map((day, index) => {
         const leftPct = ((day.tMin - weekMin) / range) * 100;
         const widthPct = Math.max(((day.tMax - day.tMin) / range) * 100, 8);
@@ -67,21 +79,24 @@ export const DailyForecast = React.memo(function DailyForecast({
         ];
         const content = (
           <>
-            <Text style={[styles.dayLabel, { color: theme.textPrimary }, index === 0 && { fontFamily: F.bold }]}>
+            <Text
+              style={[styles.dayLabel, { color: theme.textPrimary }, index === 0 && { fontFamily: F.bold }, skyInk(theme)]}
+              numberOfLines={1}
+            >
               {formatDayLabel(day.date, index)}
             </Text>
             <WeatherIcon code={day.weatherCode} isDay size={22} themeColor={theme.textPrimary} />
             {day.precipProbabilityMax >= 15 ? (
               <View style={styles.precipRow}>
-                <Droplet size={10} color={PRECIP_COLOR} strokeWidth={2.6} />
-                <Text style={[styles.precipText, { color: PRECIP_COLOR }]}>
+                <Droplet size={10} color={rainInk} strokeWidth={2.6} />
+                <Text style={[styles.precipText, { color: rainInk }, skyInk(theme)]} numberOfLines={1}>
                   {Math.round(day.precipProbabilityMax)}%
                 </Text>
               </View>
             ) : (
               <View style={styles.precipPlaceholder} />
             )}
-            <Text style={[styles.tempMin, { color: theme.textSecondary }]}>
+            <Text style={[styles.tempMin, { color: theme.textSecondary }, skyInk(theme)]} numberOfLines={1}>
               {formatTemp(day.tMin)}
             </Text>
             <View style={[styles.barTrack, { backgroundColor: theme.trackColor }]}>
@@ -92,7 +107,7 @@ export const DailyForecast = React.memo(function DailyForecast({
                 order={index}
               />
             </View>
-            <Text style={[styles.tempMax, { color: theme.textPrimary }]}>
+            <Text style={[styles.tempMax, { color: theme.textPrimary }, skyInk(theme)]} numberOfLines={1}>
               {formatTemp(day.tMax)}
             </Text>
           </>
@@ -138,7 +153,7 @@ export const DailyForecast = React.memo(function DailyForecast({
           accessibilityRole="button"
           accessibilityState={{ expanded }}
         >
-          <Text style={[styles.expandText, { color: theme.textPrimary }]}>
+          <Text style={[styles.expandText, { color: theme.textPrimary }, skyInk(theme)]} numberOfLines={1}>
             {expanded
               ? t('df_show_less')
               : t('df_show_all').replace('{n}', String(days.length))}
@@ -194,9 +209,15 @@ function GrowBar({
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: 28,
-    paddingHorizontal: 18,
-    paddingVertical: 6,
+    // Same surface, radius and padding as Card (theme/tokens RADIUS.xl).
+    borderRadius: RADIUS.xl,
+    borderWidth: 1,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+  },
+  containerCompact: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
   row: {
     flexDirection: 'row',
@@ -207,6 +228,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: F.medium,
     width: 82,
+    flexShrink: 1,
   },
   precipRow: {
     flexDirection: 'row',
@@ -223,8 +245,8 @@ const styles = StyleSheet.create({
   },
   tempMin: {
     fontSize: 15,
-    width: 38,    fontFamily: F.regular,
-
+    width: 38,
+    fontFamily: F.regular,
     textAlign: 'right',
   },
   barTrack: {
@@ -260,6 +282,7 @@ const styles = StyleSheet.create({
   expandText: {
     fontSize: 13,
     fontFamily: F.semibold,
+    flexShrink: 1,
   },
   chevronUp: {
     transform: [{ rotate: '180deg' }],

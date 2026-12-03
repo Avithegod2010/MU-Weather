@@ -18,7 +18,6 @@ import { withAlpha , parseColor } from '../utils/color';
 import {
   ArrowUp,
   ArrowDown,
-  MapPin,
   Volume2,
   Share,
   Square,
@@ -35,6 +34,7 @@ import { feelsDeltaLine } from '../utils/feelsDelta';
 import { useCountUp } from '../utils/motion';
 import { useReducedMotion } from '../utils/reduceMotion';
 import { useScrollY } from './Reveal';
+import { skyInk } from '../theme/tokens';
 import type { CurrentConditions, DayPoint, GeoLocation } from '../api/types';
 
 interface CurrentWeatherProps {
@@ -194,17 +194,6 @@ export function CurrentWeather({ theme, location, current, today, conditionLabel
         end={{ x: 0.5, y: 1 }}
         style={styles.heroScrim}
       />
-      <View
-        style={[styles.locationRow, compact && styles.locationRowCompact]}
-        importantForAccessibility="no-hide-descendants"
-        accessibilityElementsHidden
-      >
-        <MapPin size={15} color={theme.textSecondary} strokeWidth={2.4} />
-        <Text style={[styles.locationText, { color: theme.textPrimary }, heroTextShadow(theme)]} numberOfLines={1}>
-          {location.name}
-        </Text>
-      </View>
-
       <Animated.View style={[styles.iconWrap, compact && styles.iconWrapCompact, floatStyle]}>
         <Animated.View
           pointerEvents="none"
@@ -247,12 +236,12 @@ export function CurrentWeather({ theme, location, current, today, conditionLabel
       </Text>
 
       {feelsDelta ? (
-        <Text style={{ fontSize: 14.5, fontFamily: F.regular, color: theme.textTertiary }}>
+        <Text style={[styles.feelsDelta, { color: theme.textTertiary }, skyInk(theme)]}>
           {feelsDelta}
         </Text>
       ) : null}
       {commentary ? (
-        <Text style={[styles.commentary, { color: theme.textTertiary }]}>{commentary}</Text>
+        <Text style={[styles.commentary, { color: theme.textTertiary }, skyInk(theme)]}>{commentary}</Text>
       ) : null}
 
       {today ? (
@@ -317,20 +306,6 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     gap: 4,
   },
-  locationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginBottom: 10,
-  },
-  locationRowCompact: {
-    marginBottom: 7,
-  },
-  locationText: {
-    fontSize: 17,
-    fontFamily: F.semibold,
-    letterSpacing: 0.2,
-  },
   iconWrap: {
     marginBottom: 2,
   },
@@ -355,6 +330,10 @@ const styles = StyleSheet.create({
     fontFamily: F.medium,
   },
   feelsLike: {
+    fontSize: 14.5,
+    fontFamily: F.regular,
+  },
+  feelsDelta: {
     fontSize: 14.5,
     fontFamily: F.regular,
   },

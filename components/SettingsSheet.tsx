@@ -1,8 +1,18 @@
 import { SlidingGroup, SlidingItem, SlidingTarget } from './Sliding';
 import { SlidingSwitch } from './SlidingSwitch';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { F } from '../theme/typography';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  BackHandler,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Sharing from 'expo-sharing';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
@@ -85,7 +95,8 @@ import type { AppUpdateState } from '../hooks/useAppUpdate';
 import { PACKAGE_NAME } from '../hooks/useAppUpdate';
 import { RELEASES_PAGE } from '../utils/appUpdate';
 import { openInstallPermissionSettings } from '../utils/installUpdate';
-import { Overlay } from './Overlay';
+import { Overlay, mutedTextInk, overlayTextSurfaces, panelTextInk, readableTone } from './Overlay';
+import { ProviderStatusCard } from './ProviderStatusCard';
 import { haptics } from '../utils/haptics';
 import { cancelDigest, type AccuracyEntry } from '../hooks/useDigest';
 import type { AppSettings } from '../hooks/useSettings';
@@ -101,6 +112,9 @@ import { writeDiagnosticsReport } from '../utils/debugBundle';
 import { LocalQualityDataManager } from './LocalQualityDataManager';
 import type { ProviderCheck } from '../api/providers';
 import type { AppTheme } from '../theme/palettes';
+import type { WeatherBundle } from '../api/types';
+import type { EnsembleState } from '../hooks/useEnsemble';
+import type { MeteoAlarmState } from '../hooks/useMeteoAlarm';
 
 
 /**
@@ -139,7 +153,7 @@ const CACHE_KEYS: readonly string[] = CACHE_KEY_SUFFIXES.map(
   (suffix) => `${CACHE_KEY_PREFIX}${suffix}`,
 );
 
-/** Read-only provider credits shown under the performance section. */
+/** Read-only provider credits shown in Data sources. */
 const CREDIT_KEYS: StringKey[] = [
   'source_openmeteo',
   'source_cams',
@@ -213,6 +227,21 @@ interface SettingsSheetProps {
   onRestartSetup: () => void;
   /** In-app update state, owned by the screen so a launch check can run headless. */
   update?: AppUpdateState;
+  /** Opens the full alerts screen: every rule, quiet hours and the delivery history. */
+  onOpenAlerts?: () => void;
+  /** Opens the multi-model comparison screen from the forecast-model section. */
+  onOpenModelComparison?: () => void;
+  /**
+   * Live feed state for the provider-status card in Data sources. Each is
+   * optional: the card is omitted entirely until the screen supplies all of
+   * them, so the sheet keeps working on its own.
+   */
+  weather?: WeatherBundle | null;
+  ensemble?: EnsembleState;
+  officialWarnings?: MeteoAlarmState;
+  secondaryProvider?: ProviderCheck;
+  /** Clock for the freshness ages. Defaults to a local minute tick. */
+  now?: number;
 }
 
 async function ensureNotificationPermission(): Promise<boolean> {
@@ -240,6 +269,28 @@ const COMMUNITY_LINKS = {
 const APP_VERSION: string = appJson.expo.version;
 
 /**
+ * Where a search result can take you inside the main list. Every entry that
+ * used to point at 'main' now carries an anchor, because scrolling to a section
+ * is the only thing a result can usefully do when the control has no screen.
+ */
+type SettingsAnchor =
+  | 'appearance'
+  | 'density'
+  | 'haptics'
+  | 'models'
+  | 'notifications'
+  | 'language'
+  | 'units'
+  | 'temperature'
+  | 'wind'
+  | 'pressure'
+  | 'clock'
+  | 'perf'
+  | 'updates';
+
+type SettingsTarget = SheetView | 'dashboard' | 'setup' | 'alerts';
+
+/**
  * What the settings search can find. The label is always translated, so the
  * search works in the user's own language; the aliases add English terms (and
  * the everyday synonym users reach for) on top.
@@ -248,39 +299,44 @@ interface SettingsSearchEntry {
   key: string;
   labelKey: StringKey;
   aliases: string[];
-  target: SheetView | 'dashboard' | 'feedback' | 'setup';
+  target: SettingsTarget;
+  /** Main-list row to scroll to. Required for every 'main' target. */
+  anchor?: SettingsAnchor;
   Icon: LucideIcon;
 }
 
 const SETTINGS_SEARCH: SettingsSearchEntry[] = [
   { key: 'language', labelKey: 's_language', aliases: ['language', 'locale'], target: 'language', Icon: Languages },
-  { key: 'systemLang', labelKey: 's_language_system', aliases: ['system language', 'device language'], target: 'language', Icon: SlidersHorizontal },
+  { key: 'systemLang', labelKey: 's_language_system', aliases: ['system language', 'device language'], target: 'main', anchor: 'language', Icon: SlidersHorizontal },
   { key: 'dashboard', labelKey: 'dash_edit', aliases: ['cards', 'arrange', 'order', 'layout', 'dashboard', 'widgets'], target: 'dashboard', Icon: LayoutGrid },
-  { key: 'units', labelKey: 's_unit_presets', aliases: ['units', 'metric', 'imperial'], target: 'main', Icon: Gauge },
-  { key: 'temperature', labelKey: 's_temp', aliases: ['temperature', 'celsius', 'fahrenheit'], target: 'main', Icon: Thermometer },
-  { key: 'wind', labelKey: 's_wind', aliases: ['wind', 'beaufort'], target: 'main', Icon: Wind },
-  { key: 'pressure', labelKey: 's_pressure', aliases: ['pressure', 'barometer'], target: 'main', Icon: Gauge },
-  { key: 'clock', labelKey: 's_clock', aliases: ['clock', 'time format'], target: 'main', Icon: Clock },
-  { key: 'theme', labelKey: 's_theme', aliases: ['theme', 'dark', 'light', 'colour', 'color'], target: 'main', Icon: Palette },
-  { key: 'density', labelKey: 's_density', aliases: ['density', 'compact'], target: 'main', Icon: Rows3 },
-  { key: 'haptics', labelKey: 's_haptics', aliases: ['haptics', 'vibration'], target: 'main', Icon: Vibrate },
-  { key: 'notifications', labelKey: 's_bgalerts', aliases: ['notifications', 'alerts', 'background'], target: 'main', Icon: Bell },
-  { key: 'digest', labelKey: 's_digest', aliases: ['digest', 'daily summary'], target: 'main', Icon: Sun },
-  { key: 'quiet', labelKey: 's_quiet_hours', aliases: ['quiet hours', 'silent'], target: 'main', Icon: Bell },
-  { key: 'custom', labelKey: 's_custom_alerts', aliases: ['custom alert', 'rule'], target: 'main', Icon: Zap },
-  { key: 'sunrise', labelKey: 's_sunrise_alarm', aliases: ['sunrise', 'alarm', 'wake'], target: 'main', Icon: Sunrise },
+  { key: 'units', labelKey: 's_unit_presets', aliases: ['units', 'metric', 'imperial'], target: 'main', anchor: 'units', Icon: Gauge },
+  { key: 'temperature', labelKey: 's_temp', aliases: ['temperature', 'celsius', 'fahrenheit'], target: 'main', anchor: 'temperature', Icon: Thermometer },
+  { key: 'wind', labelKey: 's_wind', aliases: ['wind', 'beaufort'], target: 'main', anchor: 'wind', Icon: Wind },
+  { key: 'pressure', labelKey: 's_pressure', aliases: ['pressure', 'barometer'], target: 'main', anchor: 'pressure', Icon: Gauge },
+  { key: 'clock', labelKey: 's_clock', aliases: ['clock', 'time format'], target: 'main', anchor: 'clock', Icon: Clock },
+  { key: 'theme', labelKey: 's_theme', aliases: ['theme', 'dark', 'light', 'colour', 'color'], target: 'main', anchor: 'appearance', Icon: Palette },
+  { key: 'density', labelKey: 's_density', aliases: ['density', 'compact'], target: 'main', anchor: 'density', Icon: Rows3 },
+  { key: 'haptics', labelKey: 's_haptics', aliases: ['haptics', 'vibration'], target: 'main', anchor: 'haptics', Icon: Vibrate },
+  // Every alert control lives on the alerts screen; opening it is the useful answer.
+  { key: 'notifications', labelKey: 's_bgalerts', aliases: ['notifications', 'alerts', 'background'], target: 'alerts', Icon: Bell },
+  { key: 'digest', labelKey: 's_digest', aliases: ['digest', 'daily summary'], target: 'main', anchor: 'notifications', Icon: Sun },
+  { key: 'quiet', labelKey: 's_quiet_hours', aliases: ['quiet hours', 'silent'], target: 'alerts', Icon: Bell },
+  { key: 'custom', labelKey: 's_custom_alerts', aliases: ['custom alert', 'rule'], target: 'alerts', Icon: Zap },
+  { key: 'sunrise', labelKey: 's_sunrise_alarm', aliases: ['sunrise', 'alarm', 'wake'], target: 'main', anchor: 'notifications', Icon: Sunrise },
   { key: 'sources', labelKey: 's_sources', aliases: ['sources', 'data', 'providers'], target: 'sources', Icon: Database },
   { key: 'about', labelKey: 'about_title', aliases: ['about', 'version', 'privacy'], target: 'about', Icon: Info },
-  { key: 'translation', labelKey: 'tf_title', aliases: ['translation', 'translate', 'language error'], target: 'feedback', Icon: Languages },
+  // A search result must never fire an external action: translation reports go
+  // through the community screen, which shows the row and its note.
+  { key: 'translation', labelKey: 'tf_title', aliases: ['translation', 'translate', 'language error'], target: 'community', Icon: Languages },
   { key: 'community', labelKey: 'community_title', aliases: ['community', 'support', 'telegram', 'feedback', 'contact', 'bug', 'feature'], target: 'community', Icon: Users },
-  { key: 'updates', labelKey: 'update_sec', aliases: ['update', 'upgrade', 'version', 'release'], target: 'main', Icon: Download },
-  { key: 'perfLowData', labelKey: 'perf_low_data', aliases: ['data', 'low data', 'mobile data', 'saver', 'traffic'], target: 'main', Icon: WifiOff },
-  { key: 'perfWeatherRefresh', labelKey: 'perf_weather_refresh', aliases: ['refresh', 'data', 'forecast interval', 'update frequency', 'minutes'], target: 'main', Icon: Clock },
-  { key: 'perfBackgroundRefresh', labelKey: 'perf_background_refresh', aliases: ['refresh', 'data', 'background update', 'update frequency', 'minutes'], target: 'main', Icon: RefreshCw },
-  { key: 'perfBattery', labelKey: 'perf_battery_saver', aliases: ['battery', 'power', 'energy', 'saver'], target: 'main', Icon: Zap },
-  { key: 'perfCache', labelKey: 'perf_cache', aliases: ['cache', 'data', 'storage', 'clear', 'space'], target: 'main', Icon: Database },
-  { key: 'perfLocation', labelKey: 'perf_diagnostics_location', aliases: ['location', 'data', 'coordinates', 'city', 'privacy', 'diagnostics'], target: 'main', Icon: MapPin },
-  { key: 'credits', labelKey: 'diag_sources', aliases: ['credits', 'sources', 'data', 'attribution', 'providers'], target: 'main', Icon: Globe },
+  { key: 'updates', labelKey: 'update_sec', aliases: ['update', 'upgrade', 'version', 'release'], target: 'main', anchor: 'updates', Icon: Download },
+  { key: 'perfLowData', labelKey: 'perf_low_data', aliases: ['data', 'low data', 'mobile data', 'saver', 'traffic'], target: 'main', anchor: 'perf', Icon: WifiOff },
+  { key: 'perfWeatherRefresh', labelKey: 'perf_weather_refresh', aliases: ['refresh', 'data', 'forecast interval', 'update frequency', 'minutes'], target: 'main', anchor: 'perf', Icon: Clock },
+  { key: 'perfBackgroundRefresh', labelKey: 'perf_background_refresh', aliases: ['refresh', 'data', 'background update', 'update frequency', 'minutes'], target: 'main', anchor: 'perf', Icon: RefreshCw },
+  { key: 'perfBattery', labelKey: 'perf_battery_saver', aliases: ['battery', 'power', 'energy', 'saver'], target: 'main', anchor: 'perf', Icon: Zap },
+  { key: 'perfCache', labelKey: 'perf_cache', aliases: ['cache', 'data', 'storage', 'clear', 'space'], target: 'main', anchor: 'perf', Icon: Database },
+  { key: 'perfLocation', labelKey: 'perf_diagnostics_location', aliases: ['location', 'data', 'coordinates', 'city', 'privacy', 'diagnostics'], target: 'main', anchor: 'perf', Icon: MapPin },
+  { key: 'credits', labelKey: 'diag_sources', aliases: ['credits', 'sources', 'data', 'attribution', 'providers'], target: 'sources', Icon: Globe },
   { key: 'setup', labelKey: 'ob2_restart', aliases: ['setup', 'onboarding', 'first launch'], target: 'setup', Icon: RotateCcw },
 ];
 
@@ -329,6 +385,9 @@ function Segmented({
             accessibilityState={{ selected: active }}
           >
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
               style={[
                 styles.segmentText,
                 { color: active ? activeText : theme.textSecondary },
@@ -344,9 +403,36 @@ function Segmented({
   );
 }
 
-function StatusChip({ theme, label, tone }: { theme: AppTheme; label: string; tone: 'active' | 'good' | 'warn' | 'off' }) {
-  const color =
-    tone === 'active' ? '#5BC98C' : tone === 'good' ? '#5BC98C' : tone === 'warn' ? '#F0964E' : '#E85F5F';
+/**
+ * A section heading label plus the control it introduces. Caption rows used to
+ * carry full card chrome (border, padding, icon tile) while doing nothing when
+ * tapped, which read as a broken button; the text is kept, the button is not.
+ */
+function SubHeader({
+  title,
+  subtitle,
+  color,
+  subColor,
+}: {
+  title: string;
+  subtitle?: string;
+  color: string;
+  subColor: string;
+}) {
+  return (
+    <View style={styles.subHeader}>
+      <Text style={[styles.subHeaderTitle, { color }]}>{title}</Text>
+      {subtitle ? <Text style={[styles.subHeaderSubtitle, { color: subColor }]}>{subtitle}</Text> : null}
+    </View>
+  );
+}
+
+/**
+ * Small status pill. `color` is passed in already fitted to the surfaces behind
+ * it: these accents are tuned for dots (3:1), and as text they fall under the
+ * body-text minimum on a light sheet.
+ */
+function StatusChip({ theme, label, color }: { theme: AppTheme; label: string; color: string }) {
   return (
     <View style={[styles.statusChip, { backgroundColor: theme.chipBg }]}>
       <View style={[styles.statusDot, { backgroundColor: color }]} />
@@ -369,13 +455,101 @@ export function SettingsSheet({
   onOpenDashboard,
   onRestartSetup,
   update,
+  onOpenAlerts,
+  onOpenModelComparison,
+  weather,
+  ensemble,
+  officialWarnings,
+  secondaryProvider,
+  now,
 }: SettingsSheetProps) {
-  const inputColor = theme.isLight ? '#1C2431' : '#FFFFFF';
+  const inputColor = panelTextInk(theme);
   const [view, setView] = useState<SheetView>('main');
   const [settingsQuery, setSettingsQuery] = useState('');
   const [reportProblem, setReportProblem] = useState(false);
   const [linkProblem, setLinkProblem] = useState(false);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const [pendingAnchor, setPendingAnchor] = useState<SettingsAnchor | null>(null);
+  const scrollRef = useRef<ScrollView | null>(null);
+  /** Row offsets inside the main list, captured on layout for search jumps. */
+  const anchorOffsets = useRef<Map<SettingsAnchor, number>>(new Map());
+  const [clockNow, setClockNow] = useState(() => Date.now());
+
+  /**
+   * Muted ink measured against the sheet's real surfaces (panel, card, chip).
+   * The theme's tertiary tier is fitted to cards over the weather gradient, not
+   * over this fixed panel, so subtitles here can land under 4.5:1.
+   */
+  const mutedInk = useMemo(() => mutedTextInk(theme), [theme]);
+  /** Semantic accents fitted for use as text, not as dots. */
+  const tones = useMemo(() => {
+    const surfaces = overlayTextSurfaces(theme);
+    return {
+      good: readableTone('#5BC98C', surfaces),
+      warn: readableTone('#F0964E', surfaces),
+      off: readableTone('#E85F5F', surfaces),
+    };
+  }, [theme]);
+
+  /** Freshness ages tick while the sheet is open; the screen may pass its own clock. */
+  useEffect(() => {
+    if (!visible) return;
+    const timer = setInterval(() => setClockNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, [visible]);
+  const statusNow = now ?? clockNow;
+
+  /**
+   * Android back walks one level at a time. Without a listener of its own the
+   * sheet let the screen behind it close the whole thing, so a sub-view was a
+   * one-way trip.
+   *
+   * The listener is only registered while a sub-view is open, and that matters:
+   * BackHandler runs the most recently added handler first, and the screen's own
+   * handler is re-registered (after this one) whenever the sheet opens. Opening
+   * a sub-view is a later commit with no rival registration, so this handler is
+   * first in line exactly when it needs to be; on 'main' there is no handler
+   * here and the screen closes the sheet as before.
+   */
+  useEffect(() => {
+    if (!visible || view === 'main') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setView('main');
+      return true;
+    });
+    return () => subscription.remove();
+  }, [visible, view]);
+
+  /**
+   * The sheet is reused between opens, so transient state must not survive a
+   * close: reopening used to land in the last sub-view with the last search.
+   */
+  useEffect(() => {
+    if (visible) return;
+    setView('main');
+    setSettingsQuery('');
+    setPendingAnchor(null);
+    setBackupMsg(null);
+    setReportProblem(false);
+    setLinkProblem(false);
+  }, [visible]);
+
+  /** A search jump can only scroll once the freshly cleared list has laid out. */
+  useEffect(() => {
+    if (pendingAnchor === null) return;
+    const timer = setTimeout(() => {
+      const y = anchorOffsets.current.get(pendingAnchor);
+      setPendingAnchor(null);
+      if (y !== undefined) {
+        scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+      }
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [pendingAnchor]);
+
+  const rememberAnchor = (id: SettingsAnchor, y: number) => {
+    anchorOffsets.current.set(id, y);
+  };
 
   /** Lower-cased query, so matching is cheap and case-insensitive. */
   const settingsRank = settingsQuery.trim().toLowerCase();
@@ -426,8 +600,19 @@ export function SettingsSheet({
       onRestartSetup();
       return;
     }
-    if (entry.target === 'feedback') {
-      void reportTranslation();
+    if (entry.target === 'alerts') {
+      if (onOpenAlerts) {
+        onOpenAlerts();
+        return;
+      }
+      // No alert screen wired: land on the notification rows instead of nothing.
+      setView('main');
+      setPendingAnchor('notifications');
+      return;
+    }
+    if (entry.anchor) {
+      setView('main');
+      setPendingAnchor(entry.anchor);
       return;
     }
     setView(entry.target);
@@ -554,22 +739,34 @@ export function SettingsSheet({
       </View>
       <View style={styles.rowTexts}>
         <Text style={[styles.rowTitle, { color: inputColor }]}>{t(titleKey)}</Text>
-        <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>{t(subKey)}</Text>
+        <Text style={[styles.rowSubtitle, { color: mutedInk }]}>{t(subKey)}</Text>
       </View>
       <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
     </Pressable>
   );
   const [exportTemperature, setExportTemperature] = useState(true);
   const [exportPrecipitation, setExportPrecipitation] = useState(true);
-  /** One preview player at a time; released when the next tone plays. */
+  /** One preview player at a time; released when the next tone plays or the sheet closes. */
   const previewRef = useRef<AudioPlayer | null>(null);
+  const stopPreview = () => {
+    try {
+      previewRef.current?.release();
+    } catch {
+      // Releasing twice is harmless; the OS handle may already be gone.
+    }
+    previewRef.current = null;
+  };
+  useEffect(() => {
+    if (visible) return;
+    stopPreview();
+  }, [visible]);
+  useEffect(() => () => stopPreview(), []);
   const previewAlarmSound = (key: string) => {
     haptics.select();
     const source = ALARM_PREVIEW_SOURCES[key];
     if (!source) return;
     try {
-      previewRef.current?.release();
-      previewRef.current = null;
+      stopPreview();
       const player = createAudioPlayer(source);
       previewRef.current = player;
       player.play();
@@ -764,40 +961,47 @@ export function SettingsSheet({
       )}
 
       {view === 'main' ? (
-        <ScrollView
-          style={styles.scrollArea}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          nestedScrollEnabled
+        <KeyboardAvoidingView
+          style={styles.scrollHost}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={[styles.searchRow, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <Search size={17} color={theme.textTertiary} strokeWidth={2.2} />
-            <TextInput
-              value={settingsQuery}
-              onChangeText={setSettingsQuery}
-              placeholder={t('ss_placeholder')}
-              placeholderTextColor={theme.textTertiary}
-              accessibilityLabel={t('ss_placeholder')}
-              style={[styles.searchInput, { color: inputColor }]}
-              autoCorrect={false}
-              returnKeyType="search"
-            />
-            {settingsQuery.length > 0 ? (
-              <Pressable
-                onPress={() => setSettingsQuery('')}
-                accessibilityRole="button"
-                accessibilityLabel={t('ss_clear')}
-                hitSlop={8}
-              >
-                <X size={16} color={theme.textTertiary} strokeWidth={2.4} />
-              </Pressable>
-            ) : null}
-          </View>
+          <ScrollView
+            ref={scrollRef}
+            style={styles.scrollArea}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
+          >
+            <View style={[styles.searchRow, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+              <Search size={17} color={theme.textTertiary} strokeWidth={2.2} />
+              <TextInput
+                value={settingsQuery}
+                onChangeText={setSettingsQuery}
+                placeholder={t('ss_placeholder')}
+                placeholderTextColor={theme.textTertiary}
+                accessibilityLabel={t('ss_placeholder')}
+                style={[styles.searchInput, { color: inputColor }]}
+                autoCorrect={false}
+                returnKeyType="search"
+              />
+              {settingsQuery.length > 0 ? (
+                <Pressable
+                  onPress={() => setSettingsQuery('')}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('ss_clear')}
+                  hitSlop={4}
+                  style={styles.searchClear}
+                >
+                  <X size={16} color={theme.textTertiary} strokeWidth={2.4} />
+                </Pressable>
+              ) : null}
+            </View>
 
           {settingsRank.length > 0 ? (
             settingsMatches.length > 0 ? (
               <>
-                <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+                <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
                   {t('ss_results')}
                 </Text>
                 {settingsMatches.map((entry) => {
@@ -837,55 +1041,13 @@ export function SettingsSheet({
             )
           ) : null}
 
-          <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>{t('s_sec_feedback')}</Text>
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Vibrate size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_haptics')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_haptics_sub')}
-              </Text>
-            </View>
-            <SlidingSwitch theme={theme}
-              accessibilityLabel={t('s_haptics')}
-              value={ready ? settings.hapticsEnabled : true}
-              onValueChange={(value) => {
-                if (value) {
-                  haptics.success();
-                } else {
-                  haptics.light();
-                }
-                onUpdate({ hapticsEnabled: value });
-              }}
-              trackColor={{ true: theme.accent, false: theme.trackColor }}
-              thumbColor={settings.hapticsEnabled ? '#FFFFFF' : theme.textTertiary}
-              ios_backgroundColor={theme.trackColor}
-            />
-          </View>
-
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Sunrise size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_sky_motion')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_sky_motion_sub')}
-              </Text>
-            </View>
-            <SlidingSwitch theme={theme}
-              accessibilityLabel={t('s_sky_motion')}
-              value={ready ? settings.skyMotion : true}
-              onValueChange={(value) => onUpdate({ skyMotion: value })}
-              trackColor={{ true: theme.accent, false: theme.trackColor }}
-              thumbColor={settings.skyMotion ? '#FFFFFF' : theme.textTertiary}
-              ios_backgroundColor={theme.trackColor}
-            />
-          </View>
-
-          <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>{t('s_sec_appearance')}</Text>
+          {/* Appearance: everything that changes how the app looks. */}
+          <Text
+            style={[styles.sectionLabel, { color: theme.textSecondary }]}
+            onLayout={(event) => rememberAnchor('appearance', event.nativeEvent.layout.y)}
+          >
+            {t('s_sec_appearance')}
+          </Text>
           <SlidingGroup
             theme={theme}
             variant="ring"
@@ -928,17 +1090,12 @@ export function SettingsSheet({
               );
             })}
           </SlidingGroup>
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Sun size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_theme')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_theme_sub')}
-              </Text>
-            </View>
-          </View>
+          <SubHeader
+            title={t('s_theme')}
+            subtitle={t('s_theme_sub')}
+            color={inputColor}
+            subColor={mutedInk}
+          />
           <View style={styles.segmentRow}>
             <Segmented
               theme={theme}
@@ -958,7 +1115,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_weather_accent')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('s_weather_accent_sub')}
               </Text>
             </View>
@@ -975,17 +1132,12 @@ export function SettingsSheet({
             />
           </View>
 
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Sparkles size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_appstyle')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_appstyle_sub')}
-              </Text>
-            </View>
-          </View>
+          <SubHeader
+            title={t('s_appstyle')}
+            subtitle={t('s_appstyle_sub')}
+            color={inputColor}
+            subColor={mutedInk}
+          />
           <View style={styles.segmentRow}>
             <Segmented
               theme={theme}
@@ -998,17 +1150,12 @@ export function SettingsSheet({
             />
           </View>
 
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Palette size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_homebg')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_homebg_sub')}
-              </Text>
-            </View>
-          </View>
+          <SubHeader
+            title={t('s_homebg')}
+            subtitle={t('s_homebg_sub')}
+            color={inputColor}
+            subColor={mutedInk}
+          />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bgScroller}>
             <SlidingGroup
               theme={theme}
@@ -1060,17 +1207,33 @@ export function SettingsSheet({
             </SlidingGroup>
           </ScrollView>
 
+          {/* Animated sky belongs with the other look-and-feel switches. */}
           <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
             <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Sparkles size={20} color={theme.textPrimary} strokeWidth={2} />
+              <Sunrise size={20} color={theme.textPrimary} strokeWidth={2} />
             </View>
             <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_tileanim')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_tileanim_sub')}
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_sky_motion')}</Text>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
+                {t('s_sky_motion_sub')}
               </Text>
             </View>
+            <SlidingSwitch theme={theme}
+              accessibilityLabel={t('s_sky_motion')}
+              value={ready ? settings.skyMotion : true}
+              onValueChange={(value) => onUpdate({ skyMotion: value })}
+              trackColor={{ true: theme.accent, false: theme.trackColor }}
+              thumbColor={settings.skyMotion ? '#FFFFFF' : theme.textTertiary}
+              ios_backgroundColor={theme.trackColor}
+            />
           </View>
+
+          <SubHeader
+            title={t('s_tileanim')}
+            subtitle={t('s_tileanim_sub')}
+            color={inputColor}
+            subColor={mutedInk}
+          />
           <View style={styles.segmentRow}>
             <Segmented
               theme={theme}
@@ -1083,16 +1246,13 @@ export function SettingsSheet({
             />
           </View>
 
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Rows3 size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_density')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_density_sub')}
-              </Text>
-            </View>
+          <View onLayout={(event) => rememberAnchor('density', event.nativeEvent.layout.y)}>
+            <SubHeader
+              title={t('s_density')}
+              subtitle={t('s_density_sub')}
+              color={inputColor}
+              subColor={mutedInk}
+            />
           </View>
           <View style={styles.segmentRow}>
             <Segmented
@@ -1106,17 +1266,12 @@ export function SettingsSheet({
             />
           </View>
 
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Palette size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('icon_style')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('icon_style_subtitle')}
-              </Text>
-            </View>
-          </View>
+          <SubHeader
+            title={t('icon_style')}
+            subtitle={t('icon_style_subtitle')}
+            color={inputColor}
+            subColor={mutedInk}
+          />
           <View style={styles.segmentRow}>
             <Segmented
               theme={theme}
@@ -1130,18 +1285,67 @@ export function SettingsSheet({
             />
           </View>
 
-          {/* ── bot1: ensemble + multi-model ── */}
+          {/* Snark moved here from General: it changes the app's voice, not its units. */}
           <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
             <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Database size={20} color={theme.textPrimary} strokeWidth={2} />
+              <Sparkles size={20} color={theme.textPrimary} strokeWidth={2} />
             </View>
             <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_models')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_models_sub')}
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_snark')}</Text>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
+                {t('s_snark_sub')}
               </Text>
             </View>
+            <SlidingSwitch theme={theme}
+              accessibilityLabel={t('s_snark')}
+              value={ready ? settings.snarkMode : false}
+              onValueChange={(value) => {
+                if (value) {
+                  haptics.success();
+                } else {
+                  haptics.light();
+                }
+                onUpdate({ snarkMode: value });
+              }}
+              trackColor={{ true: theme.accent, false: theme.trackColor }}
+              thumbColor={settings.snarkMode ? '#FFFFFF' : theme.textTertiary}
+              ios_backgroundColor={theme.trackColor}
+            />
           </View>
+
+          <Pressable
+            onPress={() => {
+              haptics.select();
+              onOpenDashboard();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('dash_edit')}. ${t('dash_intro')}`}
+            style={({ pressed }) => [
+              styles.row,
+              { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <LayoutGrid size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('dash_edit')}</Text>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
+                {t('dash_intro')}
+              </Text>
+            </View>
+            <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
+          </Pressable>
+
+          {/* ── bot1: ensemble + multi-model ── */}
+          <Text
+            style={[styles.sectionLabel, { color: theme.textSecondary }]}
+            onLayout={(event) => rememberAnchor('models', event.nativeEvent.layout.y)}
+          >
+            {t('mc_eyebrow')}
+          </Text>
+          <Text style={[styles.captionLine, { color: mutedInk }]}>{t('s_models_sub')}</Text>
           <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
             <SlidingGroup
               theme={theme}
@@ -1179,40 +1383,78 @@ export function SettingsSheet({
               })}
             </SlidingGroup>
           </View>
+          {onOpenModelComparison ? (
+            <Pressable
+              onPress={() => {
+                haptics.select();
+                onOpenModelComparison();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('mc_title')}. ${t('mc_caption')}`}
+              style={({ pressed }) => [
+                styles.row,
+                { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+                pressed && { opacity: 0.75 },
+              ]}
+            >
+              <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+                <TrendingUp size={20} color={theme.textPrimary} strokeWidth={2} />
+              </View>
+              <View style={styles.rowTexts}>
+                <Text style={[styles.rowTitle, { color: inputColor }]}>{t('mc_title')}</Text>
+                <Text style={[styles.rowSubtitle, { color: mutedInk }]}>{t('mc_caption')}</Text>
+              </View>
+              <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
+            </Pressable>
+          ) : null}
 
-          <Pressable
-            onPress={() => {
-              haptics.select();
-              onOpenDashboard();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`${t('dash_edit')}. ${t('dash_intro')}`}
-            style={({ pressed }) => [
-              styles.row,
-              { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
-              pressed && { opacity: 0.75 },
-            ]}
+          {/* Haptics: its own interaction grouping, out of the appearance stack. */}
+          <Text
+            style={[styles.sectionLabel, { color: theme.textSecondary }]}
+            onLayout={(event) => rememberAnchor('haptics', event.nativeEvent.layout.y)}
           >
+            {t('s_sec_interaction')}
+          </Text>
+          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
             <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <LayoutGrid size={20} color={theme.textPrimary} strokeWidth={2} />
+              <Vibrate size={20} color={theme.textPrimary} strokeWidth={2} />
             </View>
             <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('dash_edit')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('dash_intro')}
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_haptics')}</Text>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
+                {t('s_haptics_sub')}
               </Text>
             </View>
-            <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
-          </Pressable>
+            <SlidingSwitch theme={theme}
+              accessibilityLabel={t('s_haptics')}
+              value={ready ? settings.hapticsEnabled : true}
+              onValueChange={(value) => {
+                if (value) {
+                  haptics.success();
+                } else {
+                  haptics.light();
+                }
+                onUpdate({ hapticsEnabled: value });
+              }}
+              trackColor={{ true: theme.accent, false: theme.trackColor }}
+              thumbColor={settings.hapticsEnabled ? '#FFFFFF' : theme.textTertiary}
+              ios_backgroundColor={theme.trackColor}
+            />
+          </View>
 
-          <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>{t('s_sec_notifications')}</Text>
+          <Text
+            style={[styles.sectionLabel, { color: theme.textSecondary }]}
+            onLayout={(event) => rememberAnchor('notifications', event.nativeEvent.layout.y)}
+          >
+            {t('s_sec_notifications')}
+          </Text>
           <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
             <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
               <RefreshCw size={20} color={theme.textPrimary} strokeWidth={2} />
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_bgalerts')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('s_bgalerts_sub')}
               </Text>
             </View>
@@ -1239,7 +1481,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_digest')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('s_digest_sub')}
               </Text>
             </View>
@@ -1284,7 +1526,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_golden')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('s_golden_sub')}
               </Text>
             </View>
@@ -1314,7 +1556,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('rain_alert')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('rain_alert_subtitle')}
               </Text>
             </View>
@@ -1344,7 +1586,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_rain_ongoing')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('s_rain_ongoing_sub')}
               </Text>
             </View>
@@ -1374,7 +1616,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_sunrise_alarm')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('s_sunrise_alarm_sub')}
               </Text>
             </View>
@@ -1441,7 +1683,7 @@ export function SettingsSheet({
                   </View>
                   <View style={styles.rowTexts}>
                     <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_sunrise_preview')}</Text>
-                    <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                    <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                       {t('s_sunrise_preview_sub')}
                     </Text>
                   </View>
@@ -1450,7 +1692,152 @@ export function SettingsSheet({
             </>
           ) : null}
 
-          <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>{t('s_sec_general')}</Text>
+          {/*
+            Every rule, the quiet-hours window and the delivery history live on the
+            alerts screen. Without this row that screen was unreachable from
+            Settings, so the toggles here looked like the whole story.
+          */}
+          <Pressable
+            onPress={() => {
+              haptics.select();
+              if (onOpenAlerts) {
+                onOpenAlerts();
+              } else {
+                setPendingAnchor('notifications');
+              }
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('alerts_title')}. ${t('alerts_intro')}`}
+            style={({ pressed }) => [
+              styles.row,
+              { backgroundColor: theme.chipBg, borderColor: theme.accent },
+              pressed && { opacity: 0.8 },
+            ]}
+          >
+            <View style={[styles.iconBox, { backgroundColor: theme.cardBg }]}>
+              <Bell size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('alerts_title')}</Text>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>{t('alerts_intro')}</Text>
+            </View>
+            <ChevronRight size={20} color={theme.textPrimary} strokeWidth={2.2} />
+          </Pressable>
+
+          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>{t('s_sec_native')}</Text>
+          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <Zap size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_native_tile')}</Text>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
+                {t('s_native_tile_sub')}
+              </Text>
+            </View>
+            <SlidingSwitch
+              theme={theme}
+              accessibilityLabel={t('s_native_tile')}
+              value={ready ? settings.quickSettingsTileEnabled : false}
+              onValueChange={(value) => {
+                haptics.light();
+                onUpdate({ quickSettingsTileEnabled: value });
+              }}
+              trackColor={{ true: theme.accent, false: theme.trackColor }}
+              thumbColor={settings.quickSettingsTileEnabled ? '#FFFFFF' : theme.textTertiary}
+              ios_backgroundColor={theme.trackColor}
+            />
+          </View>
+          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <Bell size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_native_persistent')}</Text>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
+                {t('s_native_persistent_sub')}
+              </Text>
+            </View>
+            <SlidingSwitch
+              theme={theme}
+              accessibilityLabel={t('s_native_persistent')}
+              value={ready ? settings.persistentWeatherEnabled : false}
+              onValueChange={(value) => {
+                haptics.light();
+                onUpdate({ persistentWeatherEnabled: value });
+              }}
+              trackColor={{ true: theme.accent, false: theme.trackColor }}
+              thumbColor={settings.persistentWeatherEnabled ? '#FFFFFF' : theme.textTertiary}
+              ios_backgroundColor={theme.trackColor}
+            />
+          </View>
+          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder, opacity: 0.7 }]}>
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <ChevronLeft size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_native_back')}</Text>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
+                {t('s_native_back_unavailable')}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>{t('share_dialog_title')}</Text>
+          <View style={styles.segmentRow}>
+            <Segmented
+              theme={theme}
+              value={settings.shareVariant}
+              onChange={(value) => onUpdate({ shareVariant: value as typeof settings.shareVariant })}
+              options={[
+                { value: 'current', label: t('share_variant_current') },
+                { value: 'daily', label: t('share_variant_daily') },
+                { value: 'metric', label: t('share_variant_metric') },
+              ]}
+            />
+          </View>
+          <View style={styles.segmentRow}>
+            <Segmented
+              theme={theme}
+              value={settings.shareStyle}
+              onChange={(value) => onUpdate({ shareStyle: value as typeof settings.shareStyle })}
+              options={[
+                { value: 'auto', label: t('share_style_auto') },
+                { value: 'light', label: t('share_style_light') },
+                { value: 'dark', label: t('share_style_dark') },
+              ]}
+            />
+          </View>
+          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <ShareIcon size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('share_include_city')}</Text>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
+                {t('share_no_location')}
+              </Text>
+            </View>
+            <SlidingSwitch
+              theme={theme}
+              accessibilityLabel={t('share_include_city')}
+              value={ready ? settings.shareIncludeCity : false}
+              onValueChange={(value) => {
+                haptics.light();
+                onUpdate({ shareIncludeCity: value });
+              }}
+              trackColor={{ true: theme.accent, false: theme.trackColor }}
+              thumbColor={settings.shareIncludeCity ? '#FFFFFF' : theme.textTertiary}
+              ios_backgroundColor={theme.trackColor}
+            />
+          </View>
+
+          <Text
+            style={[styles.sectionLabel, { color: theme.textSecondary }]}
+            onLayout={(event) => rememberAnchor('language', event.nativeEvent.layout.y)}
+          >
+            {t('s_sec_general')}
+          </Text>
           <Pressable
             onPress={() => {
               haptics.select();
@@ -1468,7 +1855,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_language')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {LANGUAGES.find(
                   (l) => l.key === (settings.languageFollowsSystem ? effectiveLanguage(settings) : settings.language),
                 )?.native ?? 'English'}
@@ -1482,7 +1869,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_language_system')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('s_language_system_sub')}
               </Text>
             </View>
@@ -1502,16 +1889,15 @@ export function SettingsSheet({
               ios_backgroundColor={theme.trackColor}
             />
           </View>
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Gauge size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_unit_presets')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_unit_presets_sub')}
-              </Text>
-            </View>
+          <View
+            onLayout={(event) => rememberAnchor('units', event.nativeEvent.layout.y)}
+          >
+            <SubHeader
+              title={t('s_unit_presets')}
+              subtitle={t('s_unit_presets_sub')}
+              color={inputColor}
+              subColor={mutedInk}
+            />
           </View>
           <View style={styles.segmentRow}>
             <Segmented
@@ -1529,16 +1915,15 @@ export function SettingsSheet({
               }}
             />
           </View>
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Thermometer size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_temp')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_temp_sub')}
-              </Text>
-            </View>
+          <View
+            onLayout={(event) => rememberAnchor('temperature', event.nativeEvent.layout.y)}
+          >
+            <SubHeader
+              title={t('s_temp')}
+              subtitle={t('s_temp_sub')}
+              color={inputColor}
+              subColor={mutedInk}
+            />
           </View>
           <View style={styles.segmentRow}>
             <Segmented
@@ -1552,16 +1937,15 @@ export function SettingsSheet({
             />
           </View>
 
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Wind size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_wind')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_wind_sub')}
-              </Text>
-            </View>
+          <View
+            onLayout={(event) => rememberAnchor('wind', event.nativeEvent.layout.y)}
+          >
+            <SubHeader
+              title={t('s_wind')}
+              subtitle={t('s_wind_sub')}
+              color={inputColor}
+              subColor={mutedInk}
+            />
           </View>
           <View style={styles.segmentRow}>
             <Segmented
@@ -1575,16 +1959,15 @@ export function SettingsSheet({
             />
           </View>
 
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Gauge size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_pressure')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_pressure_sub')}
-              </Text>
-            </View>
+          <View
+            onLayout={(event) => rememberAnchor('pressure', event.nativeEvent.layout.y)}
+          >
+            <SubHeader
+              title={t('s_pressure')}
+              subtitle={t('s_pressure_sub')}
+              color={inputColor}
+              subColor={mutedInk}
+            />
           </View>
           <View style={styles.segmentRow}>
             <Segmented
@@ -1605,7 +1988,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_beaufort')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('s_beaufort_sub')}
               </Text>
             </View>
@@ -1626,17 +2009,12 @@ export function SettingsSheet({
             />
           </View>
 
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Umbrella size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('precip_unit')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('precip_unit_subtitle')}
-              </Text>
-            </View>
-          </View>
+          <SubHeader
+            title={t('precip_unit')}
+            subtitle={t('precip_unit_subtitle')}
+            color={inputColor}
+            subColor={mutedInk}
+          />
           <View style={styles.segmentRow}>
             <Segmented
               theme={theme}
@@ -1649,16 +2027,15 @@ export function SettingsSheet({
             />
           </View>
 
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Clock size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_clock')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_clock_sub')}
-              </Text>
-            </View>
+          <View
+            onLayout={(event) => rememberAnchor('clock', event.nativeEvent.layout.y)}
+          >
+            <SubHeader
+              title={t('s_clock')}
+              subtitle={t('s_clock_sub')}
+              color={inputColor}
+              subColor={mutedInk}
+            />
           </View>
           <View style={styles.segmentRow}>
             <Segmented
@@ -1669,33 +2046,6 @@ export function SettingsSheet({
               ]}
               value={settings.timeFormat}
               onChange={(value) => onUpdate({ timeFormat: value as AppSettings['timeFormat'] })}
-            />
-          </View>
-
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Sparkles size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_snark')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('s_snark_sub')}
-              </Text>
-            </View>
-            <SlidingSwitch theme={theme}
-              accessibilityLabel={t('s_snark')}
-              value={ready ? settings.snarkMode : false}
-              onValueChange={(value) => {
-                if (value) {
-                  haptics.success();
-                } else {
-                  haptics.light();
-                }
-                onUpdate({ snarkMode: value });
-              }}
-              trackColor={{ true: theme.accent, false: theme.trackColor }}
-              thumbColor={settings.snarkMode ? '#FFFFFF' : theme.textTertiary}
-              ios_backgroundColor={theme.trackColor}
             />
           </View>
 
@@ -1716,7 +2066,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_sources')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('s_sources_sub')}
               </Text>
             </View>
@@ -1740,7 +2090,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('settings_about')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('settings_about_sub')}
               </Text>
             </View>
@@ -1764,7 +2114,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('community_title')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('community_sub')}
               </Text>
             </View>
@@ -1789,21 +2139,26 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('ob2_restart')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('ob2_restart_sub')}
               </Text>
             </View>
             <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
           </Pressable>
 
-          <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>{t('perf_sec')}</Text>
+          <Text
+            style={[styles.sectionLabel, { color: theme.textSecondary }]}
+            onLayout={(event) => rememberAnchor('perf', event.nativeEvent.layout.y)}
+          >
+            {t('perf_sec')}
+          </Text>
           <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
             <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
               <WifiOff size={20} color={theme.textPrimary} strokeWidth={2} />
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('perf_low_data')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('perf_low_data_sub')}
               </Text>
             </View>
@@ -1816,17 +2171,12 @@ export function SettingsSheet({
               ios_backgroundColor={theme.trackColor}
             />
           </View>
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <Clock size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('perf_weather_refresh')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('perf_weather_refresh_sub')}
-              </Text>
-            </View>
-          </View>
+          <SubHeader
+            title={t('perf_weather_refresh')}
+            subtitle={t('perf_weather_refresh_sub')}
+            color={inputColor}
+            subColor={mutedInk}
+          />
           <View style={styles.segmentRow}>
             <Segmented
               theme={theme}
@@ -1838,17 +2188,12 @@ export function SettingsSheet({
               onChange={(value) => onUpdate({ weatherRefreshMinutes: Number(value) })}
             />
           </View>
-          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-              <RefreshCw size={20} color={theme.textPrimary} strokeWidth={2} />
-            </View>
-            <View style={styles.rowTexts}>
-              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('perf_background_refresh')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                {t('perf_background_refresh_sub')}
-              </Text>
-            </View>
-          </View>
+          <SubHeader
+            title={t('perf_background_refresh')}
+            subtitle={t('perf_background_refresh_sub')}
+            color={inputColor}
+            subColor={mutedInk}
+          />
           <View style={styles.segmentRow}>
             <Segmented
               theme={theme}
@@ -1866,7 +2211,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('perf_battery_saver')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('perf_battery_saver_sub')}
               </Text>
             </View>
@@ -1897,7 +2242,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('perf_cache')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('perf_cache_sub')}
               </Text>
             </View>
@@ -1909,7 +2254,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('perf_diagnostics_location')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('perf_diagnostics_location_sub')}
               </Text>
             </View>
@@ -1922,28 +2267,20 @@ export function SettingsSheet({
               ios_backgroundColor={theme.trackColor}
             />
           </View>
-          <View style={[styles.noteCard, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <Info size={16} color={theme.textSecondary} strokeWidth={2.2} />
-            <Text style={[styles.noteText, { color: theme.textSecondary }]}>
-              {t('perf_diagnostics_location_sub')}
-            </Text>
-          </View>
-          <View style={[styles.creditsCard, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-            <Text style={[styles.creditsTitle, { color: theme.textPrimary }]}>{t('diag_sources')}</Text>
-            {CREDIT_KEYS.map((key) => (
-              <Text key={key} style={[styles.creditLine, { color: theme.textTertiary }]}>
-                {t(key)}
-              </Text>
-            ))}
-          </View>
-          <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>{t('update_sec')}</Text>
+          {/* The diagnostics location note used to print twice, one row apart. */}
+          <Text
+            style={[styles.sectionLabel, { color: theme.textSecondary }]}
+            onLayout={(event) => rememberAnchor('updates', event.nativeEvent.layout.y)}
+          >
+            {t('update_sec')}
+          </Text>
           <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
             <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
               <RefreshCw size={20} color={theme.textPrimary} strokeWidth={2} />
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('update_auto')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('update_auto_sub')}
               </Text>
             </View>
@@ -1981,7 +2318,7 @@ export function SettingsSheet({
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{updateRow.title}</Text>
               {updateRow.subtitle ? (
-                <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                   {updateRow.subtitle}
                 </Text>
               ) : null}
@@ -2018,7 +2355,7 @@ export function SettingsSheet({
             </Pressable>
           ) : null}
 
-          <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
             {t('backup_section')}
           </Text>
           <Pressable
@@ -2035,7 +2372,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('backup_export')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('backup_export_subtitle')}
               </Text>
             </View>
@@ -2054,7 +2391,7 @@ export function SettingsSheet({
             </View>
             <View style={styles.rowTexts}>
               <Text style={[styles.rowTitle, { color: inputColor }]}>{t('backup_import')}</Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('backup_import_subtitle')}
               </Text>
             </View>
@@ -2063,17 +2400,17 @@ export function SettingsSheet({
             <Text
               style={[
                 styles.backupMsg,
-                { color: theme.textTertiary },
+                { color: mutedInk },
               ]}
             >
               {backupMsg}
             </Text>
           ) : null}
 
-          <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
             {t('data_export')}
           </Text>
-          <Text style={[styles.exportPrivacyNote, { color: theme.textTertiary }]}>
+          <Text style={[styles.exportPrivacyNote, { color: mutedInk }]}>
             {t('data_export_privacy_note')}
           </Text>
           <View style={[styles.exportOptionRow, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
@@ -2116,7 +2453,7 @@ export function SettingsSheet({
               <Text style={[styles.rowTitle, { color: inputColor }]}>
                 {t('data_export_csv')}
               </Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('data_export_csv_sub')}
               </Text>
             </View>
@@ -2158,7 +2495,7 @@ export function SettingsSheet({
               <Text style={[styles.rowTitle, { color: inputColor }]}>
                 {t('diagnostics_report')}
               </Text>
-              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+              <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                 {t('diagnostics_report_sub')}
               </Text>
             </View>
@@ -2170,7 +2507,8 @@ export function SettingsSheet({
               {t('s_general_note')}
             </Text>
           </View>
-        </ScrollView>
+          </ScrollView>
+        </KeyboardAvoidingView>
       ) : (
         // Sub-views (language / tiles / about / sources) scroll too: the bottom
         // sheet caps at 72% of the screen, so without this the bottom rows are
@@ -2239,7 +2577,7 @@ export function SettingsSheet({
                 </View>
                 <View style={styles.rowTexts}>
                   <Text style={[styles.rowTitle, { color: inputColor }]}>MU Weather</Text>
-                  <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                  <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                     {t('about_version').replace('{v}', APP_VERSION)}
                   </Text>
                 </View>
@@ -2299,7 +2637,7 @@ export function SettingsSheet({
                 </Pressable>
               </View>
 
-              <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+              <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
                 {t('community_sec_feedback')}
               </Text>
               {renderCommunityRow('bug', Bug, 'community_bug', 'community_bug_sub', () =>
@@ -2318,7 +2656,7 @@ export function SettingsSheet({
                 void reportTranslation(),
               )}
 
-              <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+              <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
                 {t('community_sec_support')}
               </Text>
               {renderCommunityRow('star', Star, 'community_star', 'community_star_sub', () =>
@@ -2345,7 +2683,7 @@ export function SettingsSheet({
                 </Text>
               </View>
 
-              <Text style={[styles.communityFooter, { color: theme.textTertiary }]}>
+              <Text style={[styles.communityFooter, { color: mutedInk }]}>
                 {t('community_footer')}
               </Text>
             </>
@@ -2355,18 +2693,26 @@ export function SettingsSheet({
                 {t('src_intro')}
               </Text>
 
-              <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-                <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-                  <CloudSun size={20} color={theme.textPrimary} strokeWidth={2} />
+              {/*
+                Live freshness per signal. The card is the home feed's old
+                diagnostics card; it only renders once the screen supplies the
+                feed state, so the sheet keeps working without it.
+              */}
+              {weather !== undefined &&
+              ensemble !== undefined &&
+              officialWarnings !== undefined &&
+              secondaryProvider !== undefined ? (
+                <View style={styles.statusCardWrap}>
+                  <ProviderStatusCard
+                    theme={theme}
+                    weather={weather}
+                    ensemble={ensemble}
+                    officialWarnings={officialWarnings}
+                    secondaryProvider={secondaryProvider}
+                    now={statusNow}
+                  />
                 </View>
-                <View style={styles.rowTexts}>
-                  <Text style={[styles.rowTitle, { color: inputColor }]}>{t('src_forecast')}</Text>
-                  <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                    {t('src_forecast_sub')}
-                  </Text>
-                </View>
-                <StatusChip theme={theme} label={t('chip_active')} tone="active" />
-              </View>
+              ) : null}
 
               <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
                 <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
@@ -2374,14 +2720,14 @@ export function SettingsSheet({
                 </View>
                 <View style={styles.rowTexts}>
                   <Text style={[styles.rowTitle, { color: inputColor }]}>{t('src_metno')}</Text>
-                  <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                  <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
                     {t('src_metno_sub')}
                   </Text>
                   {providerCheck.status === 'ok' && delta !== null ? (
                     <Text
                       style={[
                         styles.deltaText,
-                        { color: delta <= 1.5 ? '#5BC98C' : '#F0964E' },
+                        { color: delta <= 1.5 ? tones.good : tones.warn },
                       ]}
                     >
                       {t('src_met_delta')
@@ -2405,7 +2751,7 @@ export function SettingsSheet({
                           strokeWidth={2}
                         />
                       </Canvas>
-                      <Text style={[styles.avgText, { color: theme.textTertiary }]}>
+                      <Text style={[styles.avgText, { color: mutedInk }]}>
                         {t('src_drift')
                           .replace('{d}', avgDelta?.toFixed(1) ?? '--')
                           .replace('{n}', String(accuracyHistory.length))}
@@ -2414,53 +2760,28 @@ export function SettingsSheet({
                   ) : null}
                 </View>
                 {providerCheck.status === 'checking' ? (
-                  <StatusChip theme={theme} label={t('chip_syncing')} tone="warn" />
+                  <StatusChip theme={theme} label={t('chip_syncing')} color={tones.warn} />
                 ) : providerCheck.status === 'ok' ? (
-                  <StatusChip theme={theme} label={delta !== null && delta <= 1.5 ? t('chip_match') : t('chip_drift')} tone={delta !== null && delta <= 1.5 ? 'good' : 'warn'} />
+                  <StatusChip
+                    theme={theme}
+                    label={delta !== null && delta <= 1.5 ? t('chip_match') : t('chip_drift')}
+                    color={delta !== null && delta <= 1.5 ? tones.good : tones.warn}
+                  />
                 ) : providerCheck.status === 'error' ? (
-                  <StatusChip theme={theme} label={t('chip_offline')} tone="off" />
+                  <StatusChip theme={theme} label={t('chip_offline')} color={tones.off} />
                 ) : (
-                  <StatusChip theme={theme} label={t('chip_idle')} tone="warn" />
+                  <StatusChip theme={theme} label={t('chip_idle')} color={tones.warn} />
                 )}
               </View>
 
-              <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-                <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-                  <Gauge size={20} color={theme.textPrimary} strokeWidth={2} />
-                </View>
-                <View style={styles.rowTexts}>
-                  <Text style={[styles.rowTitle, { color: inputColor }]}>{t('src_aqi')}</Text>
-                  <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                    {t('src_aqi_sub')}
+              {/* Attribution: the eleven upstream providers, kept here only. */}
+              <View style={[styles.creditsCard, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+                <Text style={[styles.creditsTitle, { color: theme.textPrimary }]}>{t('diag_sources')}</Text>
+                {CREDIT_KEYS.map((key) => (
+                  <Text key={key} style={[styles.creditLine, { color: mutedInk }]}>
+                    {t(key)}
                   </Text>
-                </View>
-                <StatusChip theme={theme} label={t('chip_active')} tone="active" />
-              </View>
-
-              <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-                <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-                  <MapPin size={20} color={theme.textPrimary} strokeWidth={2} />
-                </View>
-                <View style={styles.rowTexts}>
-                  <Text style={[styles.rowTitle, { color: inputColor }]}>{t('src_geo')}</Text>
-                  <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                    {t('src_geo_sub')}
-                  </Text>
-                </View>
-                <StatusChip theme={theme} label={t('chip_active')} tone="active" />
-              </View>
-
-              <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
-                <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
-                  <Wind size={20} color={theme.textPrimary} strokeWidth={2} />
-                </View>
-                <View style={styles.rowTexts}>
-                  <Text style={[styles.rowTitle, { color: inputColor }]}>{t('src_windy')}</Text>
-                  <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
-                    {t('src_windy_sub')}
-                  </Text>
-                </View>
-                <StatusChip theme={theme} label={t('chip_active')} tone="active" />
+                ))}
               </View>
 
               <View style={[styles.noteCard, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
@@ -2489,6 +2810,9 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     opacity: 0.5,
   },
+  scrollHost: {
+    flexGrow: 0,
+  },
   scrollArea: {
     flexGrow: 0,
   },
@@ -2510,7 +2834,36 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   backButton: {
-    padding: 8,
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  /** Caption row that introduces a control: text, no card chrome. */
+  subHeader: {
+    paddingHorizontal: 24,
+    marginTop: 14,
+    marginBottom: 8,
+    gap: 2,
+  },
+  subHeaderTitle: {
+    fontSize: 14.5,
+    fontFamily: F.semibold,
+  },
+  subHeaderSubtitle: {
+    fontSize: 12.5,
+    lineHeight: 17,
+  },
+  /** Static caption above a control group (no card, no border). */
+  captionLine: {
+    fontSize: 12.5,
+    lineHeight: 17,
+    paddingHorizontal: 24,
+    marginBottom: 8,
+  },
+  statusCardWrap: {
+    marginHorizontal: 16,
+    marginBottom: 12,
   },
   backupMsg: {
     fontSize: 11.5,
@@ -2541,11 +2894,12 @@ const styles = StyleSheet.create({
     fontFamily: F.medium,
   },
   sectionLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: F.bold,
     letterSpacing: 1.6,
+    textTransform: 'uppercase',
     paddingHorizontal: 24,
-    paddingTop: 14,
+    paddingTop: 24,
     paddingBottom: 8,
   },
   intro: {
@@ -2779,6 +3133,12 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     fontFamily: F.regular,
     paddingVertical: 10,
+  },
+  searchClear: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   communityHero: {
     borderRadius: 20,

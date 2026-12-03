@@ -1,5 +1,5 @@
 import { parseColor, mixHex } from '../utils/color';
-import { INK_DARK, MIN_TEXT_CONTRAST, composite, contrastRatio, pickInk, textTiers, toRgb, type Rgb } from '../utils/contrast';
+import { INK_DARK, MIN_TEXT_CONTRAST, composite, contrastRatio, luminance, pickInk, textTiers, toRgb, type Rgb } from '../utils/contrast';
 
 export type WeatherCondition =
   | 'clear'
@@ -77,6 +77,17 @@ export interface AppTheme {
   gradient: readonly [string, string, string];
   isLight: boolean;
   styleMode: StyleMode;
+  /**
+   * Material 3 semantic roles. Optional so every existing theme object keeps
+   * working unchanged; `withMaterial3` attaches them in the home theme memo.
+   */
+  m3?: import('./material3').Material3Roles;
+  /**
+   * True when the resolved body ink is dark. Use this (not `isLight`) for
+   * chart strokes, marker dots, rings and accent tints: `isLight` describes the
+   * surface and can disagree with the ink on mid-tone weather cards.
+   */
+  inkIsDark?: boolean;
   /** 'compact' tightens card padding/hero type - absent means 'comfortable' */
   density?: LayoutDensity;
   textPrimary: string;
@@ -199,8 +210,17 @@ function resolveTextColors(theme: AppTheme, palette: Palette): AppTheme {
     secondary: fitted.isLight ? 0.68 : 0.74,
     tertiary: fitted.isLight ? 0.45 : 0.5,
   });
+  // `isLight` describes the SURFACE (it drives the status bar and glass alpha)
+  // and must stay tied to the palette. Ink is a separate decision: on a mid-tone
+  // day card the chosen text is dark even though the sky is light. Chart strokes,
+  // marker dots, rings and accent tints must follow the ink, so expose it as its
+  // own flag instead of overloading `isLight` (that overload made white curves
+  // render on light cards, measured ~1.3:1).
+  const inkRgb = parseColor(tiers.primary);
+  const inkIsDark = inkRgb ? luminance([inkRgb.r, inkRgb.g, inkRgb.b]) < 0.4 : fitted.isLight;
   return {
     ...fitted,
+    inkIsDark,
     textPrimary: tiers.primary,
     textSecondary: tiers.secondary,
     textTertiary: tiers.tertiary,

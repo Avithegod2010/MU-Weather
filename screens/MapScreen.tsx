@@ -1,6 +1,6 @@
 import { SlidingGroup, SlidingItem } from '../components/Sliding';
-import React, { useMemo, useState } from 'react';
-import { t } from '../utils/i18n';
+import React, { useMemo, useRef, useState } from 'react';
+import { t, type StringKey } from '../utils/i18n';
 import { F } from '../theme/typography';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -15,6 +15,7 @@ import {
   Gauge,
   ChevronLeft,
   Radar as RadarIcon,
+  TriangleAlert,
 } from '../utils/uiIcons';
 import { AnimatedBackground } from '../components/AnimatedBackground';
 import { haptics } from '../utils/haptics';
@@ -23,13 +24,24 @@ import type { GeoLocation } from '../api/types';
 
 type MapLayer = 'precip' | 'temp' | 'clouds' | 'wind' | 'thunder' | 'pressure';
 
-const LAYERS: { key: MapLayer; label: string; windy: string; icon: typeof Cloud }[] = [
-  { key: 'precip', label: 'Precip', windy: 'rain', icon: CloudRain },
-  { key: 'temp', label: 'Temp', windy: 'temp', icon: Thermometer },
-  { key: 'thunder', label: 'Storms', windy: 'thunder', icon: CloudLightning },
-  { key: 'clouds', label: 'Clouds', windy: 'clouds', icon: Cloud },
-  { key: 'wind', label: 'Wind', windy: 'wind', icon: Wind },
-  { key: 'pressure', label: 'Press', windy: 'pressure', icon: Gauge },
+/**
+ * Layer chips. `label` stays as the English fallback; `labelKey` is the
+ * catalogue entry used for display. The chips shrink to fit, so the longer
+ * translations (Temperatur, Θερμοκρασία) stay on one line.
+ */
+const LAYERS: {
+  key: MapLayer;
+  label: string;
+  labelKey?: StringKey;
+  windy: string;
+  icon: typeof Cloud;
+}[] = [
+  { key: 'precip', label: 'Rain', labelKey: 'map_layer_precip', windy: 'rain', icon: CloudRain },
+  { key: 'temp', label: 'Temperature', labelKey: 'map_layer_temp', windy: 'temp', icon: Thermometer },
+  { key: 'thunder', label: 'Storms', labelKey: 'map_layer_storms', windy: 'thunder', icon: CloudLightning },
+  { key: 'clouds', label: 'Clouds', labelKey: 'map_layer_clouds', windy: 'clouds', icon: Cloud },
+  { key: 'wind', label: 'Wind', labelKey: 'map_layer_wind', windy: 'wind', icon: Wind },
+  { key: 'pressure', label: 'Pressure', labelKey: 'map_layer_pressure', windy: 'pressure', icon: Gauge },
 ];
 
 function buildWindyUrl(lat: number, lon: number, layer: MapLayer): string {
@@ -67,6 +79,10 @@ export function MapScreen({ theme, location, visible, onClose, onOpenRadar }: Ma
   const insets = useSafeAreaInsets();
   const [layer, setLayer] = useState<MapLayer>('precip');
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  /** Bumping this remounts the WebView, which is the reload path that works. */
+  const [attempt, setAttempt] = useState(0);
+  const webRef = useRef<WebView | null>(null);
 
   const url = useMemo(
     () => buildWindyUrl(location.latitude, location.longitude, layer),
@@ -74,6 +90,14 @@ export function MapScreen({ theme, location, visible, onClose, onOpenRadar }: Ma
   );
 
   if (!visible) return null;
+
+  const retry = () => {
+    haptics.light();
+    setFailed(false);
+    setLoading(true);
+    setAttempt((value) => value + 1);
+    webRef.current?.reload();
+  };
 
   return (
     <Animated.View
@@ -153,16 +177,19 @@ export function MapScreen({ theme, location, visible, onClose, onOpenRadar }: Ma
             >
               <Icon
                 size={19}
-                color={isActive ? (theme.isLight ? '#1C2431' : '#1C2431') : theme.textSecondary}
+                color={isActive ? '#1C2431' : theme.textSecondary}
                 strokeWidth={2.1}
               />
               <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
                 style={[
                   styles.chipLabel,
-                  { color: isActive ? (theme.isLight ? '#1C2431' : '#1C2431') : theme.textSecondary },
+                  { color: isActive ? '#1C2431' : theme.textSecondary },
                 ]}
               >
-                {entry.label}
+                {entry.labelKey ? t(entry.labelKey) : entry.label}
               </Text>
             </SlidingItem>
           );
@@ -171,6 +198,8 @@ export function MapScreen({ theme, location, visible, onClose, onOpenRadar }: Ma
 
       <View style={styles.mapWrap}>
         <WebView
+          key={attempt}
+          ref={webRef}
           source={{ uri: url }}
           style={[styles.webview, { backgroundColor: '#9FB2C8' }]}
           javaScriptEnabled
@@ -184,12 +213,45 @@ export function MapScreen({ theme, location, visible, onClose, onOpenRadar }: Ma
             return origin.toLowerCase() === 'https://embed.windy.com';
           }}
           setSupportMultipleWindows={false}
-          onLoadStart={() => setLoading(true)}
+          onLoadStart={() => {
+            setLoading(true);
+            setFailed(false);
+          }}
           onLoadEnd={() => setLoading(false)}
+          onError={() => {
+            setLoading(false);
+            setFailed(true);
+          }}
+          onHttpError={() => {
+            setLoading(false);
+            setFailed(true);
+          }}
         />
         {loading ? (
           <View style={styles.loadingOverlay} pointerEvents="none">
             <ActivityIndicator size="large" color="#FFFFFF" />
+          </View>
+        ) : null}
+        {failed ? (
+          <View style={styles.errorOverlay}>
+            <TriangleAlert size={26} color={theme.textSecondary} strokeWidth={2.1} />
+            <Text style={[styles.errorText, { color: theme.textSecondary }]}>
+              {t('radar_error')}
+            </Text>
+            <Pressable
+              onPress={retry}
+              style={({ pressed }) => [
+                styles.errorButton,
+                { backgroundColor: theme.chipBg },
+                pressed && { opacity: 0.75 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={t('radar_retry')}
+            >
+              <Text style={[styles.errorButtonText, { color: theme.textPrimary }]}>
+                {t('radar_retry')}
+              </Text>
+            </Pressable>
           </View>
         ) : null}
       </View>
@@ -302,6 +364,35 @@ const styles = StyleSheet.create({
     bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  errorOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    paddingHorizontal: 26,
+    backgroundColor: 'rgba(11,18,32,0.55)',
+  },
+  errorText: {
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
+    color: '#FFFFFF',
+  },
+  errorButton: {
+    borderRadius: 999,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  errorButtonText: {
+    fontSize: 13.5,
+    fontFamily: F.semibold,
   },
   caption: {
     textAlign: 'center',

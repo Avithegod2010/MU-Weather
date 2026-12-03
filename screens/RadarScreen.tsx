@@ -247,6 +247,17 @@ export function RadarScreen({ theme, location, visible, onClose, onOpenLayers, n
                 ? { min: 1, max: frameCount, now: Math.min(frameIndex + 1, frameCount) }
                 : undefined
             }
+            // An adjustable control that only handles onPress is unusable with
+            // TalkBack, which sends increment/decrement actions, never taps.
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            onAccessibilityAction={(event) => {
+              if (frameCount <= 0) return;
+              if (event.nativeEvent.actionName === 'increment') {
+                setFrameIndex((index) => Math.min(frameCount - 1, index + 1));
+              } else if (event.nativeEvent.actionName === 'decrement') {
+                setFrameIndex((index) => Math.max(0, index - 1));
+              }
+            }}
           >
             <View style={[styles.track, { backgroundColor: theme.chipBg }]}>
               <View

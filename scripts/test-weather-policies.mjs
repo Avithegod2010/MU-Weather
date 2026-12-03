@@ -24,6 +24,12 @@ try {
       'es2019',
       '--strict',
       '--skipLibCheck',
+      // The graph now reaches utils/materialYou.ts through the AppTheme type
+      // (theme/palettes.ts -> theme/material3.ts), and that file uses the
+      // Metro-provided `require`; without Node's types the sandbox compile
+      // rejects it.
+      '--types',
+      'node',
       'utils/impactTimeline.ts',
       'utils/alertEvidence.ts',
       'utils/alertEscalation.ts',

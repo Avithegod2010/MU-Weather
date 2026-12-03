@@ -2,8 +2,8 @@
   "expo": {
     "name": "MU Weather",
     "slug": "mu-weather",
-    "version": "1.7.0",
-    "orientation": "portrait",
+    "version": "1.8.0",
+    "orientation": "user",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0D1631",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.avithegod.muweather",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -63,7 +63,8 @@
               "targetCellWidth": 2,
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 1800000
+              "updatePeriodMillis": 1800000,
+              "widgetFeatures": "reconfigurable|configuration_optional"
             },
             {
               "name": "MUWeatherWidgetSun",
@@ -74,7 +75,8 @@
               "targetCellWidth": 2,
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 1800000
+              "updatePeriodMillis": 1800000,
+              "widgetFeatures": "reconfigurable|configuration_optional"
             },
             {
               "name": "MUWeatherWidgetRadar",
@@ -85,7 +87,8 @@
               "targetCellWidth": 2,
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 1800000
+              "updatePeriodMillis": 1800000,
+              "widgetFeatures": "reconfigurable|configuration_optional"
             },
             {
               "name": "MUWeatherWidgetLarge",
@@ -96,7 +99,8 @@
               "targetCellWidth": 4,
               "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 1800000
+              "updatePeriodMillis": 1800000,
+              "widgetFeatures": "reconfigurable|configuration_optional"
             },
             {
               "name": "MUWeatherWidgetDashboard",
@@ -107,7 +111,8 @@
               "targetCellWidth": 4,
               "targetCellHeight": 3,
               "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 1800000
+              "updatePeriodMillis": 1800000,
+              "widgetFeatures": "reconfigurable|configuration_optional"
             },
             {
               "name": "MUWeatherWidgetCity",
@@ -138,7 +143,9 @@
       ],
       "./plugins/withAndroidShortcuts",
       "./plugins/withAlarmSounds",
-      "./plugins/withReleaseOptimizations"
+      "./plugins/withReleaseOptimizations",
+      "./plugins/withQuickSettingsTile",
+      "./plugins/withLocaleConfig"
     ],
     "extra": {
       "eas": {
