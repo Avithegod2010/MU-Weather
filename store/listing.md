@@ -40,6 +40,10 @@ attention with ads.
 • Searchable settings in 16 languages, with a translation-feedback button that reaches the translator
 • Location permission is only asked when you tap “use my location”
 
+**Community and updates**
+• A Community & support screen: Telegram group, GitHub issues, star and share
+• Built-in update check: the app downloads and installs the newest release itself
+
 **Private by architecture**
 • No accounts. No tracking. No analytics. No ads.
 • Your data never leaves the device except as a coordinate in a weather call
