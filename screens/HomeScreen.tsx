@@ -129,6 +129,7 @@ import { useNwsWarnings } from '../hooks/useNwsWarnings';
 import { useCanadaAlerts } from '../hooks/useCanadaAlerts';
 import { useYearDays } from '../hooks/useYearDays';
 import { useOnboarding } from '../hooks/useOnboarding';
+import { useAppUpdate } from '../hooks/useAppUpdate';
 import { OnboardingFlow } from '../components/OnboardingFlow';
 import { DashboardEditor } from '../components/DashboardEditor';
 import {
@@ -221,6 +222,9 @@ export function HomeScreen() {
     weather.data?.fetchedAt ?? 0,
   );
   const { settings, updateSettings } = useSettings();
+  // Owned here rather than in the settings sheet so the launch check can run
+  // even if the person never opens settings.
+  const appUpdate = useAppUpdate(settings.autoUpdateCheck);
   const weatherThemeResult = useWeatherTheme(weather.data, settings.themeMode, settings.styleMode);
   // Resolve once per session; null (Expo Go etc.) makes the theme fall back to
   // the static Material You gradient. Module-level memoized singleton.
@@ -1320,6 +1324,7 @@ export function HomeScreen() {
           setSettingsOpen(false);
           onboarding.restart();
         }}
+        update={appUpdate}
       />
 
       <OnboardingFlow
