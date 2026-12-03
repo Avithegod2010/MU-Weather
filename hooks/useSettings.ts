@@ -6,6 +6,11 @@ import type { TempUnit, WindUnit, TimeFormat, PrecipUnit, PressureUnit } from '.
 import { setAqiScale } from '../utils/aqi';
 import type { AqiScale } from '../utils/aqi';
 import { setIconStyle } from '../utils/icons';
+import {
+  setBatterySaver,
+  setLowDataMode,
+  setWeatherRefreshMinutes,
+} from '../utils/performanceSettings';
 import { normalizeAlarmSound } from '../utils/alarmSounds';
 import type { IconStyle } from '../utils/icons';
 import type { DetailAnimStyle } from '../utils/detailAnimations';
@@ -121,7 +126,21 @@ export interface AppSettings {
    * always needs a tap.
    */
   autoUpdateCheck: boolean;
+  /** Use less mobile data: fewer map tiles and lighter background downloads. */
+  lowDataMode: boolean;
+  /** How often the app refreshes the forecast while it is in the foreground. */
+  weatherRefreshMinutes: number;
+  /** How often the background task refreshes weather while the app is closed. */
+  backgroundRefreshMinutes: number;
+  /** Fewer animations and non-essential background work. */
+  batterySaver: boolean;
+  /** Opt-in: include the city and approximate coordinates in diagnostics exports. */
+  diagnosticsIncludeLocation: boolean;
 }
+
+/** Allowed refresh intervals, shared with the Settings picker so they cannot drift. */
+export const WEATHER_REFRESH_OPTIONS = [15, 30, 60, 120] as const;
+export const BACKGROUND_REFRESH_OPTIONS = [30, 60, 120, 360] as const;
 
 export const DEFAULT_SETTINGS: AppSettings = {
   hapticsEnabled: true,
@@ -161,6 +180,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   dashboardPreset: 'advanced',
   languageFollowsSystem: false,
   autoUpdateCheck: false,
+  lowDataMode: false,
+  weatherRefreshMinutes: 60,
+  backgroundRefreshMinutes: 30,
+  batterySaver: false,
+  diagnosticsIncludeLocation: false,
   /** Default comparison model shown first in the model-comparison screen — can be
    *  changed in Settings → "Model comparison". Does not affect the home forecast
    *  (that always uses the primary ECMWF model); only gates the comparison screen
@@ -182,6 +206,48 @@ export function effectiveLanguage(settings: AppSettings): LanguageKey {
   return settings.language;
 }
 
+/** Storage and restored backups are untrusted: keep only well-formed values. */
+function normalizeFlag(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function normalizeInterval(value: unknown, allowed: readonly number[], fallback: number): number {
+  return typeof value === 'number' && allowed.includes(value) ? value : fallback;
+}
+
+function normalizePerformanceFields(
+  source: Partial<AppSettings>,
+  target: AppSettings,
+): AppSettings {
+  if (source.lowDataMode !== undefined) {
+    target.lowDataMode = normalizeFlag(source.lowDataMode, DEFAULT_SETTINGS.lowDataMode);
+  }
+  if (source.weatherRefreshMinutes !== undefined) {
+    target.weatherRefreshMinutes = normalizeInterval(
+      source.weatherRefreshMinutes,
+      WEATHER_REFRESH_OPTIONS,
+      DEFAULT_SETTINGS.weatherRefreshMinutes,
+    );
+  }
+  if (source.backgroundRefreshMinutes !== undefined) {
+    target.backgroundRefreshMinutes = normalizeInterval(
+      source.backgroundRefreshMinutes,
+      BACKGROUND_REFRESH_OPTIONS,
+      DEFAULT_SETTINGS.backgroundRefreshMinutes,
+    );
+  }
+  if (source.batterySaver !== undefined) {
+    target.batterySaver = normalizeFlag(source.batterySaver, DEFAULT_SETTINGS.batterySaver);
+  }
+  if (source.diagnosticsIncludeLocation !== undefined) {
+    target.diagnosticsIncludeLocation = normalizeFlag(
+      source.diagnosticsIncludeLocation,
+      DEFAULT_SETTINGS.diagnosticsIncludeLocation,
+    );
+  }
+  return target;
+}
+
 function applySideEffects(settings: AppSettings): void {
   setHapticsEnabled(settings.hapticsEnabled);
   setLanguage(effectiveLanguage(settings));
@@ -195,6 +261,11 @@ function applySideEffects(settings: AppSettings): void {
   });
   setAqiScale(settings.aqiScale);
   setIconStyle(settings.iconStyle);
+  // Mirror the performance switches for code that has no settings object
+  // (widget tasks, the animated sky, radar tiles, background registration).
+  setBatterySaver(settings.batterySaver);
+  setLowDataMode(settings.lowDataMode);
+  setWeatherRefreshMinutes(settings.weatherRefreshMinutes);
 }
 
 export function useSettings() {
@@ -228,6 +299,7 @@ export function useSettings() {
               detailOrder: normalizeDetailOrder(saved.detailOrder),
               hiddenTiles: normalizeHidden(saved.hiddenTiles),
             };
+            normalizePerformanceFields(saved, merged);
             // A stored preset label can go stale (a later release adds a card),
             // so the label is re-derived from the layout instead of trusted.
             merged.dashboardPreset = matchDashboardPreset({
@@ -272,6 +344,7 @@ export function useSettings() {
       if (patch.hiddenTiles !== undefined) {
         next.hiddenTiles = normalizeHidden(patch.hiddenTiles);
       }
+      normalizePerformanceFields(patch, next);
       return next;
     });
   }, []);

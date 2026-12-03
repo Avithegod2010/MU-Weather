@@ -1,13 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, Layers, Pause, Play, TriangleAlert } from '../utils/uiIcons';
 import { AnimatedBackground } from '../components/AnimatedBackground';
 import { useRadarFrames } from '../hooks/useRadarFrames';
 import {
-  BASE_TILE_URL,
-  RADAR_ATTRIBUTION,
+  BASE_TILE_URL_TEMPLATE,
   RADAR_MAX_ZOOM,
   RADAR_TILE_SIZE,
   radarTileUrl,
@@ -54,9 +53,9 @@ function frameLabel(frame: RadarFrame, nowTime: number): string {
 /**
  * Animated rain radar for the active location: the last two hours of RainViewer
  * frames plus any nowcast tail, played back on a loop over a scrubbable
- * timeline. The map is drawn by the built-in keyless tile renderer
- * (components/RadarTileMap) - CARTO and RainViewer raster tiles over
- * Web-Mercator math - so no native map SDK, Google Maps API key, or billing
+ * timeline. The base is a locally drawn dark grid; RainViewer radar tiles are
+ * composited over it by the built-in renderer (components/RadarTileMap) using
+ * Web-Mercator math. No third-party basemap, native map SDK, API key or billing
  * account is involved.
  */
 export function RadarScreen({ theme, location, visible, onClose, onOpenLayers, nwsAlerts }: RadarScreenProps) {
@@ -157,16 +156,30 @@ export function RadarScreen({ theme, location, visible, onClose, onOpenLayers, n
           theme={theme}
           latitude={location.latitude}
           longitude={location.longitude}
-          baseUrlTemplate={BASE_TILE_URL}
+          baseUrlTemplate={BASE_TILE_URL_TEMPLATE}
           radarUrlTemplate={frameSet && frame ? radarTileUrl(frameSet.host, frame) : null}
           tileSize={RADAR_TILE_SIZE}
           maxZoom={RADAR_MAX_ZOOM}
           overlays={overlays}
         />
 
-        <Text pointerEvents="none" style={[styles.attribution, { color: theme.textTertiary }]}>
-          {RADAR_ATTRIBUTION}
-        </Text>
+        <Pressable
+          onPress={() => {
+            try {
+              haptics.select();
+              void Linking.openURL('https://www.rainviewer.com/').catch(() => undefined);
+            } catch {
+              // A browser may be unavailable; attribution stays readable.
+            }
+          }}
+          style={styles.attribution}
+          accessibilityRole="link"
+          accessibilityLabel={t('source_rainviewer')}
+        >
+          <Text style={[styles.attributionText, { color: theme.textTertiary }]}>
+            {t('source_rainviewer')}
+          </Text>
+        </Pressable>
 
         {status === 'loading' ? (
           <View style={styles.stateOverlay} pointerEvents="none">
@@ -329,6 +342,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 12,
     bottom: 8,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
+    maxWidth: '75%',
+  },
+  attributionText: {
     fontSize: 9.5,
   },
   stateOverlay: {

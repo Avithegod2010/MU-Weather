@@ -23,12 +23,16 @@ import * as Notifications from './notifications';
  * it.
  *
  * WHAT IS REDACTED, deliberately:
- * - coordinates are rounded to two decimals (~1 km, the app's own caching
- *   granularity) instead of dropped, because "which city" is exactly what a
- *   weather bug depends on;
- * - custom-alert notes and comfort-journal ratings are never included - that is
- *   free text and opinions the user wrote, not diagnostics;
+ * - by default the whole location is omitted (city, coordinates and widget
+ *   city names); a caller may opt in with { includeLocation: true }, in which
+ *   case coordinates are rounded to two decimals (~1 km, the app's own cache
+ *   granularity) rather than stored at full precision;
+ * - custom-alert notes and comfort-journal ratings are never included - that
+ *   is free text and opinions the user wrote, not diagnostics;
  * - no identifiers and nothing from outside the device - the app has none.
+ *
+ * The provider section reads timestamps from this device's own caches only;
+ * no request is made and no URL (which could carry coordinates) is recorded.
  *
  * Plain text, sections in a fixed order, so it is readable before sharing.
  */
@@ -39,8 +43,106 @@ function stamp(): string {
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
 }
 
+const WEATHER_STAMP_KEY = '@mu_weather/last_weather_v1';
+const ENSEMBLE_STAMP_KEY = '@mu_weather/ensemble_v1';
+const AQI_HISTORY_STAMP_KEY = '@mu_weather/aqi_history_v1';
+const MARINE_STAMP_KEY = '@mu_weather/marine_v1';
+const RADAR_STAMP_KEY = '@mu_weather/widget_radar_v1';
+const UPDATE_CHECK_STAMP_KEY = '@mu_weather/update_check_v1';
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Epoch-ms only; a string or a nonsense number is not a recorded success. */
+function finiteStamp(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function newestStamp(values: unknown[]): number | null {
+  let best: number | null = null;
+  for (const value of values) {
+    const stamp = finiteStamp(value);
+    if (stamp !== null && (best === null || stamp > best)) best = stamp;
+  }
+  return best;
+}
+
+/** Read one persisted timestamp defensively. Corrupt JSON degrades to null. */
+async function readStamp(key: string, pick: (parsed: unknown) => number | null): Promise<number | null> {
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    if (!raw) return null;
+    return pick(JSON.parse(raw) as unknown);
+  } catch {
+    return null;
+  }
+}
+
+const pickFetchedAt = (parsed: unknown): number | null =>
+  isObject(parsed) ? finiteStamp(parsed.fetchedAt) : null;
+const pickAt = (parsed: unknown): number | null => (isObject(parsed) ? finiteStamp(parsed.at) : null);
+/** Ensemble and marine caches are `{ version, rows: [{ fetchedAt }, ...] }`. */
+const pickRowStamps = (parsed: unknown): number | null =>
+  isObject(parsed) && Array.isArray(parsed.rows)
+    ? newestStamp(parsed.rows.map((row) => (isObject(row) ? row.fetchedAt : null)))
+    : null;
+/** AQI history is a bare array of `{ fetchedAt }` entries. */
+const pickArrayStamps = (parsed: unknown): number | null =>
+  Array.isArray(parsed)
+    ? newestStamp(parsed.map((row) => (isObject(row) ? row.fetchedAt : null)))
+    : null;
+
+/** Human-readable age, clamped so a clock skew cannot show a negative age. */
+function relativeAge(at: number): string {
+  const minutes = Math.max(0, Math.floor((Date.now() - at) / 60000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return `${Math.floor(hours / 24)} d ago`;
+}
+
+/**
+ * Last success for each credited provider, from persisted data only. Alert
+ * feeds (NWS, ECCC, MeteoAlarm, SWPC) and the MET Norway cross-check keep their
+ * state in memory, so no success time can be reported for them - leaving that
+ * blank would be a lie, so they read "no recorded success".
+ */
+async function collectProviders(): Promise<string[]> {
+  const [forecast, ensemble, aqiHistory, marine, radar, updateCheck] = await Promise.all([
+    readStamp(WEATHER_STAMP_KEY, pickFetchedAt),
+    readStamp(ENSEMBLE_STAMP_KEY, pickRowStamps),
+    readStamp(AQI_HISTORY_STAMP_KEY, pickArrayStamps),
+    readStamp(MARINE_STAMP_KEY, pickRowStamps),
+    readStamp(RADAR_STAMP_KEY, pickFetchedAt),
+    readStamp(UPDATE_CHECK_STAMP_KEY, pickAt),
+  ]);
+  const entries: Array<[string, number | null]> = [
+    // Marine snapshots come from Open-Meteo too; both contribute to its line.
+    ['Open-Meteo', newestStamp([forecast, marine])],
+    // CAMS air-quality history plus the ensemble spread it is fetched with.
+    ['CAMS ENSEMBLE', newestStamp([ensemble, aqiHistory])],
+    ['MET Norway', null],
+    ['RainViewer', radar],
+    ['NWS', null],
+    ['Environment Canada', null],
+    ['MeteoAlarm', null],
+    ['NOAA SWPC', null],
+    ['GitHub Releases', updateCheck],
+  ];
+  return [
+    'status from on-device timestamps only, relative to report generation',
+    ...entries.map(([name, at]) =>
+      at === null
+        ? `${name}: no recorded success`
+        : `${name}: last success ${relativeAge(at)}`,
+    ),
+  ];
+}
+
 /** Counts and health checks, one line each. Never throws. */
-async function collectSections(): Promise<string[]> {
+async function collectSections(includeLocation: boolean): Promise<string[]> {
   const lines: string[] = [];
   const add = (section: string, body: string[]) => {
     lines.push('', `[${section}]`, ...body);
@@ -68,7 +170,7 @@ async function collectSections(): Promise<string[]> {
     `digest: ${settings.digestEnabled === true ? `on, hour ${String(settings.digestHour)}` : 'off'}`,
   ]);
 
-  // Active location, rounded on purpose.
+  // Active location is read for cache counts; it is only printed on opt-in.
   let bundle = null;
   try {
     bundle = await loadLastWeather();
@@ -76,16 +178,22 @@ async function collectSections(): Promise<string[]> {
     bundle = null;
   }
   const location = bundle?.location;
-  add('location', [
-    `city: ${location?.name ?? 'none stored'}`,
-    location
-      ? `coords: ${roundedCoord(location.latitude)}, ${roundedCoord(location.longitude)} (rounded to ~1 km on purpose)`
-      : 'coords: none stored',
+  const locationLines: string[] = includeLocation
+    ? [
+        `city: ${location?.name ?? 'none stored'}`,
+        location
+          ? `coords: ${roundedCoord(location.latitude)}, ${roundedCoord(location.longitude)} (rounded to ~1 km on purpose)`
+          : 'coords: none stored',
+      ]
+    : ['location: omitted (privacy)'];
+  locationLines.push(
     bundle
       ? `cached bundle age: ${Math.max(0, Math.round((Date.now() - bundle.fetchedAt) / 60000))} min`
       : 'cached bundle: none',
-  ]);
-// Notifications and alert configuration.
+  );
+  add('location', locationLines);
+
+  // Notifications and alert configuration.
   let permission = 'unavailable';
   try {
     permission = (await Notifications.getPermissionsAsync()).status;
@@ -131,16 +239,20 @@ async function collectSections(): Promise<string[]> {
   );
   add('stored data', counts);
 
-  // Widgets configured on this device.
+  // Widgets configured on this device: names only in location-inclusive mode.
   try {
     const cities = await loadWidgetCities();
     add('widgets', [
       `multi-city widgets configured: ${cities.length}`,
-      `cities: ${cities.map((entry) => entry.city.name).join(', ') || 'none'}`,
+      includeLocation
+        ? `cities: ${cities.map((entry) => entry.city.name).join(', ') || 'none'}`
+        : `widget cities: ${cities.length} configured`,
     ]);
   } catch {
     add('widgets', ['widget city list unreadable']);
   }
+
+  add('providers', await collectProviders());
 
   return lines;
 }
@@ -153,15 +265,20 @@ function minutesToClock(minutes: number): string {
 }
 
 /** The full report as plain text. Never throws; unreadable stores degrade to a note. */
-export async function buildDiagnosticsReport(): Promise<string> {
+export async function buildDiagnosticsReport(options?: {
+  includeLocation?: boolean;
+}): Promise<string> {
+  const includeLocation = options?.includeLocation === true;
   const header = [
     'MU Weather diagnostics report',
     `generated: ${new Date().toISOString()}`,
     'no telemetry, no identifiers, no user-written text',
-    'coordinates are rounded to about 1 km',
+    includeLocation
+      ? 'location: included (city and coordinates rounded to about 1 km)'
+      : 'location: omitted (privacy) - no city, coordinates or widget city names',
   ];
   try {
-    return [...header, ...(await collectSections())].join('\n');
+    return [...header, ...(await collectSections(includeLocation))].join('\n');
   } catch {
     return [...header, '', '[diagnostics]', 'the report could not be collected on this device'].join('\n');
   }
@@ -169,12 +286,15 @@ export async function buildDiagnosticsReport(): Promise<string> {
 
 /**
  * Writes the report to a dated file in the cache dir and returns its uri, or
- * null when the write failed (never throws).
+ * null when the write failed (never throws). The privacy option is forwarded
+ * unchanged; the file name and location are unaffected by it.
  */
-export async function writeDiagnosticsReport(): Promise<string | null> {
+export async function writeDiagnosticsReport(options?: {
+  includeLocation?: boolean;
+}): Promise<string | null> {
   try {
     const file = new File(Paths.cache, `mu-weather-diagnostics-${stamp()}.txt`);
-    file.write(await buildDiagnosticsReport());
+    file.write(await buildDiagnosticsReport(options));
     return file.uri;
   } catch {
     return null;

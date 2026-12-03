@@ -4,7 +4,7 @@
 
 <p><strong>See the weather now and when it’s likely to change.</strong></p>
 
-<p><strong><a href="https://github.com/Avithegod2010/MU-Weather/releases/download/v1.6.0/app-universal-release.apk">⬇️ Download APK v1.6.0</a></strong> · <a href="#screenshots">🌤️ See the forecasts</a> · <a href="https://avithegod2010.github.io/MU-Weather/">🌐 Project website ↗</a></p>
+<p><strong><a href="https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-universal-release.apk">⬇️ Download APK v1.7.0</a></strong> · <a href="#screenshots">🌤️ See the forecasts</a> · <a href="https://avithegod2010.github.io/MU-Weather/">🌐 Project website ↗</a></p>
 
 <p><sub>Material You weather for Android · No account, ads, tracking or API key</sub></p>
 
@@ -53,11 +53,24 @@
 | --- | --- | --- |
 | Check the 16-day forecast, hourly conditions and the next chance of rain. | Play or scrub the radar timeline. See official warnings in supported regions. | Choose your own cards and order, pick Material You colours on Android 12 or newer, and use any of 16 languages. |
 
+### ⚡ Performance and data
+
+Settings → **Performance & data** has a low-data mode, user-controlled foreground and background refresh intervals, a battery saver, and a cache manager that clears only weather caches — never your settings, journal, favourites or alerts. Diagnostics exports are privacy-safe by default: no city or coordinates leave the device unless you switch that on explicitly.
+
+The radar no longer loads a third-party basemap without an API key: it draws RainViewer frames over MU Weather's own dark grid. The measured baseline and the provider-compliance summary live in [PERFORMANCE.md](PERFORMANCE.md).
+
 <a name="install"></a>
 
 ## ⬇️ Install
 
-Download the [universal APK](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.6.0/app-universal-release.apk) to your Android phone and open it to install. If you know your phone’s architecture, choose a smaller APK from the [release page](https://github.com/Avithegod2010/MU-Weather/releases/tag/v1.6.0).
+Download the [universal APK](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-universal-release.apk) to your Android phone and open it to install. If you know your phone’s architecture, choose a smaller APK from the [release page](https://github.com/Avithegod2010/MU-Weather/releases/tag/v1.7.0).
+
+| APK | For | Size (v1.7.0) |
+| --- | --- | ---: |
+| [arm64-v8a](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-arm64-v8a-release.apk) | almost every phone made since ~2017 — the recommended download | 44.7 MB |
+| [armeabi-v7a](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-armeabi-v7a-release.apk) | older 32-bit devices | 35.3 MB |
+| [x86_64](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-x86_64-release.apk) | emulators and Intel tablets | 45.7 MB |
+| [universal](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-universal-release.apk) | when you are unsure | 125.5 MB |
 
 <a name="-privacy--permissions"></a>
 

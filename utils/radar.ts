@@ -7,11 +7,14 @@
  * radar tiles up to zoom 7 only, so the radar layer is clamped to RADAR_MAX_ZOOM
  * (higher zooms get an empty layer rather than an error).
  *
- * The base map is a keyless raster style (CARTO dark). Both layers are drawn by
- * the app's own slippy-map renderer (components/RadarTileMap) from Web-Mercator
- * math over plain `Image` tiles - no native map SDK, no Google Maps API key, and
- * no billing account anywhere in the radar stack.
+ * The base is a locally drawn dark grid: CARTO's basemap terms (updated
+ * 2026-09-29) require an owner-issued key on every tile request, so keyless
+ * third-party tiles are no longer requested. Both layers are drawn by the app's
+ * own slippy-map renderer (components/RadarTileMap) from Web-Mercator math - no
+ * native map SDK, no Google Maps API key, and no billing account anywhere in
+ * the radar stack.
  */
+import { fetchWithPolicy } from './requestCoordinator';
 
 export interface RadarFrame {
   /** Frame time, unix SECONDS (UTC) as served by the API. */
@@ -39,10 +42,25 @@ export const RADAR_TILE_SIZE = 256;
 export const RADAR_COLOR_SCHEME = 2;
 /** `{smooth}_{snow}`: smoothed tiles with snow drawn in its own colours. */
 export const RADAR_TILE_OPTIONS = '1_1';
-/** Keyless dark raster base map (CARTO basemaps over OpenStreetMap data). */
-export const BASE_TILE_URL = 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png';
-/** Attribution shown over the map - required by both tile providers. */
-export const RADAR_ATTRIBUTION = 'RainViewer · OpenStreetMap contributors / CARTO';
+/**
+ * OPTIONAL licensed basemap template with `{z}/{x}/{y}` placeholders.
+ *
+ * Null by default: no third-party basemap tiles are requested and the radar
+ * draws its own dark grid. CARTO (and similar providers) require an
+ * owner-issued API key on every tile request; a keyless URL is NOT compliant.
+ * To re-enable a basemap, set this to a complete keyed template supplied by a
+ * provider whose terms you own — never commit a real key to this repository.
+ */
+export const BASE_TILE_URL_TEMPLATE: string | null = null;
+
+/**
+ * Back-compat string view of the template for the widget geometry module, which
+ * only fills a URL string and never renders base tiles. Empty = no basemap.
+ */
+export const BASE_TILE_URL = BASE_TILE_URL_TEMPLATE ?? '';
+
+/** Attribution for the tiles actually shown (RainViewer only, no CARTO tiles). */
+export const RADAR_ATTRIBUTION = 'RainViewer';
 
 /** Tile template for one radar frame (consumed by components/RadarTileMap). */
 export function radarTileUrl(host: string, frame: RadarFrame): string {
@@ -80,12 +98,12 @@ function parseFrames(value: unknown, predicted: boolean): RadarFrame[] {
  * failure - the screen shows its retry state instead of a broken map.
  */
 export async function fetchRadarFrameSet(): Promise<RadarFrameSet | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
   try {
-    const response = await fetch(RADAR_API_URL, { signal: controller.signal });
-    if (!response.ok) throw new Error(`Radar API responded ${response.status}`);
-    const json = (await response.json()) as RawRadarFile;
+    const json = await fetchWithPolicy<RawRadarFile>(RADAR_API_URL, {
+      key: RADAR_API_URL,
+      timeoutMs: 12000,
+      traceName: 'radar.frame-set',
+    });
     const host = typeof json?.host === 'string' ? json.host : null;
     if (!host) return null;
 
@@ -100,7 +118,5 @@ export async function fetchRadarFrameSet(): Promise<RadarFrameSet | null> {
     };
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }

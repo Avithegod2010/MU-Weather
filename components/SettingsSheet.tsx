@@ -30,6 +30,7 @@ import {
   RefreshCw,
   Droplets,
   Droplet,
+  WifiOff,
   Eye,
   Umbrella,
   Moon as MoonIcon,
@@ -74,7 +75,12 @@ import {
 import type { LucideIcon } from 'lucide-react-native';
 import appJson from '../app.json';
 import { ActivityIndicator, Linking, Share as RNShare, TextInput } from 'react-native';
-import { effectiveLanguage } from '../hooks/useSettings';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  BACKGROUND_REFRESH_OPTIONS,
+  WEATHER_REFRESH_OPTIONS,
+  effectiveLanguage,
+} from '../hooks/useSettings';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
 import { PACKAGE_NAME } from '../hooks/useAppUpdate';
 import { RELEASES_PAGE } from '../utils/appUpdate';
@@ -111,6 +117,76 @@ const UNIT_PRESETS: Record<string, Partial<AppSettings>> = {
 
 /** Lead times offered by the sunrise alarm picker (minutes before sunrise). */
 const SUNRISE_ALARM_OFFSETS = [0, 15, 30, 60, 90];
+
+/** Pure cache stores that may be cleared without touching user data. */
+const CACHE_KEY_SUFFIXES = [
+  'last_weather_v1',
+  'aqi_history_v1',
+  'ensemble_v1',
+  'compare_cache_v1',
+  'past_days_cache_v1',
+  'records_cache_v1',
+  'marine_v1',
+  'year_days_v1',
+  'on_this_day_v1',
+  'historical_days_v1',
+  'city_snapshots_v1',
+  'widget_radar_v1',
+  'widget_stamps_v1',
+] as const;
+const CACHE_KEY_PREFIX = '@mu_weather/';
+const CACHE_KEYS: readonly string[] = CACHE_KEY_SUFFIXES.map(
+  (suffix) => `${CACHE_KEY_PREFIX}${suffix}`,
+);
+
+/** Read-only provider credits shown under the performance section. */
+const CREDIT_KEYS: StringKey[] = [
+  'source_openmeteo',
+  'source_cams',
+  'source_cmip6',
+  'source_marine',
+  'source_rainviewer',
+  'source_meteoalarm',
+  'source_metno',
+  'source_nws',
+  'source_canada',
+  'source_swpc',
+  'source_carto',
+];
+
+function intervalLabel(minutes: number): string {
+  return t('perf_interval').replace('{n}', String(minutes));
+}
+
+/** Hermes has no reliable TextEncoder: count UTF-8 code units by hand. */
+function utf8ByteLength(value: string): number {
+  let bytes = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code < 0x80) {
+      bytes += 1;
+    } else if (code < 0x800) {
+      bytes += 2;
+    } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < value.length) {
+      const pair = value.charCodeAt(i + 1);
+      if (pair >= 0xdc00 && pair <= 0xdfff) {
+        bytes += 4;
+        i += 1;
+      } else {
+        bytes += 3;
+      }
+    } else {
+      bytes += 3;
+    }
+  }
+  return bytes;
+}
+
+function formatCacheSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 /** Bundled preview sources for the alarm tones (kept out of the render loop). */
 const ALARM_PREVIEW_SOURCES: Record<string, number> = {
@@ -198,6 +274,13 @@ const SETTINGS_SEARCH: SettingsSearchEntry[] = [
   { key: 'translation', labelKey: 'tf_title', aliases: ['translation', 'translate', 'language error'], target: 'feedback', Icon: Languages },
   { key: 'community', labelKey: 'community_title', aliases: ['community', 'support', 'telegram', 'feedback', 'contact', 'bug', 'feature'], target: 'community', Icon: Users },
   { key: 'updates', labelKey: 'update_sec', aliases: ['update', 'upgrade', 'version', 'release'], target: 'main', Icon: Download },
+  { key: 'perfLowData', labelKey: 'perf_low_data', aliases: ['data', 'low data', 'mobile data', 'saver', 'traffic'], target: 'main', Icon: WifiOff },
+  { key: 'perfWeatherRefresh', labelKey: 'perf_weather_refresh', aliases: ['refresh', 'data', 'forecast interval', 'update frequency', 'minutes'], target: 'main', Icon: Clock },
+  { key: 'perfBackgroundRefresh', labelKey: 'perf_background_refresh', aliases: ['refresh', 'data', 'background update', 'update frequency', 'minutes'], target: 'main', Icon: RefreshCw },
+  { key: 'perfBattery', labelKey: 'perf_battery_saver', aliases: ['battery', 'power', 'energy', 'saver'], target: 'main', Icon: Zap },
+  { key: 'perfCache', labelKey: 'perf_cache', aliases: ['cache', 'data', 'storage', 'clear', 'space'], target: 'main', Icon: Database },
+  { key: 'perfLocation', labelKey: 'perf_diagnostics_location', aliases: ['location', 'data', 'coordinates', 'city', 'privacy', 'diagnostics'], target: 'main', Icon: MapPin },
+  { key: 'credits', labelKey: 'diag_sources', aliases: ['credits', 'sources', 'data', 'attribution', 'providers'], target: 'main', Icon: Globe },
   { key: 'setup', labelKey: 'ob2_restart', aliases: ['setup', 'onboarding', 'first launch'], target: 'setup', Icon: RotateCcw },
 ];
 
@@ -242,6 +325,7 @@ function Segmented({
             }}
             style={styles.segment}
             accessibilityRole="button"
+            accessibilityLabel={option.label}
             accessibilityState={{ selected: active }}
           >
             <Text
@@ -572,7 +656,9 @@ export function SettingsSheet({
   const onExportDiagnostics = async () => {
     haptics.select();
     try {
-      const uri = await writeDiagnosticsReport();
+      const uri = await writeDiagnosticsReport({
+        includeLocation: settings.diagnosticsIncludeLocation === true,
+      });
       if (!uri) {
         showBackupMsg(t('data_export_failed'));
         return;
@@ -581,6 +667,47 @@ export function SettingsSheet({
       showBackupMsg(t('backup_exported'));
     } catch {
       showBackupMsg(t('backup_error'));
+    }
+  };
+
+  /** Removes only pure caches - never settings, journal, alerts or logs. */
+  const clearWeatherCaches = async () => {
+    try {
+      const keys = await AsyncStorage.getAllKeys();
+      const targets = keys.filter((key) => CACHE_KEYS.includes(key));
+      if (targets.length > 0) await AsyncStorage.multiRemove(targets);
+      haptics.success();
+      Alert.alert(t('perf_cache_cleared'), t('perf_cache_keeps'));
+    } catch {
+      showBackupMsg(t('data_export_failed'));
+    }
+  };
+
+  const inspectCache = async () => {
+    try {
+      const keys = await AsyncStorage.getAllKeys();
+      // Count what the clear button actually removes. Counting every
+      // @mu_weather/* key would include settings and journals, making the
+      // "weather cache" figure larger than anything this action can free.
+      const appKeys = keys.filter((key) => key.startsWith(CACHE_KEY_PREFIX) && CACHE_KEYS.includes(key));
+      let bytes = 0;
+      if (appKeys.length > 0) {
+        const entries = await AsyncStorage.multiGet(appKeys);
+        for (const [, value] of entries) {
+          if (value) bytes += utf8ByteLength(value);
+        }
+      }
+      Alert.alert(t('perf_cache'), t('perf_cache_usage').replace('{n}', formatCacheSize(bytes)), [
+        {
+          text: t('perf_cache_clear'),
+          onPress: () => {
+            void clearWeatherCaches();
+          },
+        },
+        { text: t('backup_cancel'), style: 'cancel' },
+      ]);
+    } catch {
+      showBackupMsg(t('data_export_failed'));
     }
   };
 
@@ -1669,6 +1796,146 @@ export function SettingsSheet({
             <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
           </Pressable>
 
+          <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>{t('perf_sec')}</Text>
+          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <WifiOff size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('perf_low_data')}</Text>
+              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                {t('perf_low_data_sub')}
+              </Text>
+            </View>
+            <SlidingSwitch theme={theme}
+              accessibilityLabel={t('perf_low_data')}
+              value={ready ? settings.lowDataMode : false}
+              onValueChange={(value) => onUpdate({ lowDataMode: value })}
+              trackColor={{ true: theme.accent, false: theme.trackColor }}
+              thumbColor={settings.lowDataMode ? '#FFFFFF' : theme.textTertiary}
+              ios_backgroundColor={theme.trackColor}
+            />
+          </View>
+          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <Clock size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('perf_weather_refresh')}</Text>
+              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                {t('perf_weather_refresh_sub')}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.segmentRow}>
+            <Segmented
+              theme={theme}
+              options={WEATHER_REFRESH_OPTIONS.map((n) => ({
+                value: String(n),
+                label: intervalLabel(n),
+              }))}
+              value={String(settings.weatherRefreshMinutes)}
+              onChange={(value) => onUpdate({ weatherRefreshMinutes: Number(value) })}
+            />
+          </View>
+          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <RefreshCw size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('perf_background_refresh')}</Text>
+              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                {t('perf_background_refresh_sub')}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.segmentRow}>
+            <Segmented
+              theme={theme}
+              options={BACKGROUND_REFRESH_OPTIONS.map((n) => ({
+                value: String(n),
+                label: intervalLabel(n),
+              }))}
+              value={String(settings.backgroundRefreshMinutes)}
+              onChange={(value) => onUpdate({ backgroundRefreshMinutes: Number(value) })}
+            />
+          </View>
+          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <Zap size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('perf_battery_saver')}</Text>
+              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                {t('perf_battery_saver_sub')}
+              </Text>
+            </View>
+            <SlidingSwitch theme={theme}
+              accessibilityLabel={t('perf_battery_saver')}
+              value={ready ? settings.batterySaver : false}
+              onValueChange={(value) => onUpdate({ batterySaver: value })}
+              trackColor={{ true: theme.accent, false: theme.trackColor }}
+              thumbColor={settings.batterySaver ? '#FFFFFF' : theme.textTertiary}
+              ios_backgroundColor={theme.trackColor}
+            />
+          </View>
+          <Pressable
+            onPress={() => {
+              haptics.select();
+              void inspectCache();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('perf_cache')}. ${t('perf_cache_sub')}`}
+            style={({ pressed }) => [
+              styles.row,
+              { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <Database size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('perf_cache')}</Text>
+              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                {t('perf_cache_sub')}
+              </Text>
+            </View>
+            <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
+          </Pressable>
+          <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+              <MapPin size={20} color={theme.textPrimary} strokeWidth={2} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowTitle, { color: inputColor }]}>{t('perf_diagnostics_location')}</Text>
+              <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]}>
+                {t('perf_diagnostics_location_sub')}
+              </Text>
+            </View>
+            <SlidingSwitch theme={theme}
+              accessibilityLabel={t('perf_diagnostics_location')}
+              value={ready ? settings.diagnosticsIncludeLocation : false}
+              onValueChange={(value) => onUpdate({ diagnosticsIncludeLocation: value })}
+              trackColor={{ true: theme.accent, false: theme.trackColor }}
+              thumbColor={settings.diagnosticsIncludeLocation ? '#FFFFFF' : theme.textTertiary}
+              ios_backgroundColor={theme.trackColor}
+            />
+          </View>
+          <View style={[styles.noteCard, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <Info size={16} color={theme.textSecondary} strokeWidth={2.2} />
+            <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+              {t('perf_diagnostics_location_sub')}
+            </Text>
+          </View>
+          <View style={[styles.creditsCard, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+            <Text style={[styles.creditsTitle, { color: theme.textPrimary }]}>{t('diag_sources')}</Text>
+            {CREDIT_KEYS.map((key) => (
+              <Text key={key} style={[styles.creditLine, { color: theme.textTertiary }]}>
+                {t(key)}
+              </Text>
+            ))}
+          </View>
           <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>{t('update_sec')}</Text>
           <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
             <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
@@ -2477,6 +2744,25 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12.5,
     lineHeight: 18,
+  },
+  creditsCard: {
+    borderRadius: 22,
+    borderWidth: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    gap: 5,
+  },
+  creditsTitle: {
+    fontSize: 12,
+    fontFamily: F.bold,
+    letterSpacing: 0.6,
+    marginBottom: 2,
+  },
+  creditLine: {
+    fontSize: 11.5,
+    lineHeight: 16,
   },
   searchRow: {
     flexDirection: 'row',

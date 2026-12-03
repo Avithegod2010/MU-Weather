@@ -44,6 +44,11 @@ attention with ads.
 • A Community & support screen: Telegram group, GitHub issues, star and share
 • Built-in update check: the app downloads and installs the newest release itself
 
+**In your control**
+• Low-data mode, adjustable refresh intervals and a battery saver
+• Clear weather caches without losing settings, favourites or your journal
+• Privacy-safe diagnostics: no city or coordinates in an export unless you opt in
+
 **Private by architecture**
 • No accounts. No tracking. No analytics. No ads.
 • Your data never leaves the device except as a coordinate in a weather call

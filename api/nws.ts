@@ -39,7 +39,10 @@ export interface NwsAlert {
   polygon?: [number, number][] | null;
 }
 
-const USER_AGENT = 'MU-Weather/1.3.0 (https://github.com/Avithegod2010/MU-Weather)';
+import { fetchWithPolicy } from '../utils/requestCoordinator';
+
+/** NWS asks every client to identify itself with a real contact URL. */
+const USER_AGENT = '(MU-Weather, github.com/Avithegod2010/MU-Weather)';
 
 const NWS_SEVERITIES = ['Severe', 'Extreme', 'Moderate', 'Minor'] as const;
 export type NwsSeverity = (typeof NWS_SEVERITIES)[number];
@@ -148,59 +151,68 @@ export function inNwsArea(location: { latitude: number; longitude: number; count
   return continental || alaska || hawaii || caribbean;
 }
 
-export function fetchNwsAlerts(
+interface NwsRawProperties {
+  id?: string;
+  event?: string;
+  severity?: string;
+  urgency?: string;
+  headline?: string;
+  areaDesc?: string;
+  description?: string;
+  instruction?: string;
+  effective?: string;
+  onset?: string;
+  expires?: string;
+  geocode?: { policies?: { polygon?: string }[] };
+}
+
+interface NwsRawFeature {
+  properties?: NwsRawProperties;
+  geometry?: unknown;
+}
+
+interface NwsPayload {
+  features?: NwsRawFeature[];
+}
+
+export async function fetchNwsAlerts(
   lat: number,
   lon: number,
   now: () => number = () => Date.now(),
 ): Promise<NwsAlert[]> {
-  return new Promise((resolve, reject) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
-
-    void (async () => {
-      try {
-        const url = `https://api.weather.gov/alerts/active?point=${lat.toFixed(5)},${lon.toFixed(5)}`;
-        const response = await fetch(url, {
-          headers: { 'User-Agent': USER_AGENT },
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          throw new Error(`NWS responded ${response.status}`);
-        }
-        const json = await response.json();
-        const alerts: NwsAlert[] = [];
-        for (const feature of json.features ?? []) {
-          const p = feature?.properties;
-          if (!p || typeof p.expires !== 'string') continue;
-          const expiresAt = parseNwsIso(p.expires);
-          if (!expiresAt || expiresAt <= now()) continue; // stale
-          if (!p.severity) continue; // watch-only product
-          const severity = p.severity as NwsAlert['severity'];
-          if (!NWS_SEVERITIES.includes(severity)) continue;
-          const polygon = p.geocode?.policies?.[0]?.polygon;
-          if (polygon && !pointInNwsPolygon(lat, lon, polygon)) continue;
-          alerts.push({
-            id: p.id,
-            event: p.event,
-            severity,
-            urgency: p.urgency,
-            headline: p.headline,
-            areaDesc: p.areaDesc,
-            description: p.description,
-            instruction: p.instruction,
-            effective: p.effective,
-            onset: p.onset,
-            expires: p.expires,
-            expiresAt,
-            polygon: parseAlertPolygon(feature),
-          });
-        }
-        resolve(alerts);
-      } catch (error) {
-        reject(error);
-      } finally {
-        clearTimeout(timer);
-      }
-    })();
+  const url = `https://api.weather.gov/alerts/active?point=${lat.toFixed(5)},${lon.toFixed(5)}`;
+  const json = await fetchWithPolicy<NwsPayload>(url, {
+    key: url,
+    headers: { 'User-Agent': USER_AGENT },
+    timeoutMs: 15000,
+    traceName: 'nws.alerts',
   });
+  const alerts: NwsAlert[] = [];
+  for (const feature of json.features ?? []) {
+    const p = feature?.properties;
+    if (!p || typeof p.expires !== 'string') continue;
+    const expiresAt = parseNwsIso(p.expires);
+    if (!expiresAt || expiresAt <= now()) continue; // stale
+    if (!p.severity) continue; // watch-only product
+    const severity = p.severity as NwsAlert['severity'];
+    if (!NWS_SEVERITIES.includes(severity)) continue;
+    const polygon = p.geocode?.policies?.[0]?.polygon;
+    if (polygon && !pointInNwsPolygon(lat, lon, polygon)) continue;
+    alerts.push({
+      id: p.id ?? '',
+      event: p.event ?? '',
+      severity,
+      urgency: p.urgency ?? '',
+      headline: p.headline ?? '',
+      areaDesc: p.areaDesc ?? '',
+      description: p.description ?? '',
+      instruction: p.instruction ?? '',
+      effective: p.effective ?? '',
+      onset: p.onset ?? '',
+      expires: p.expires,
+      expiresAt,
+      polygon: parseAlertPolygon(feature),
+    });
+  }
+  return alerts;
 }

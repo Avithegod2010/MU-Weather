@@ -6,8 +6,25 @@
  * download the matching split, and hand it to the system installer.
  *
  * The parsing and comparison are pure and unit-tested; only `fetchLatestRelease`
- * touches the network, and it never throws.
+ * touches the network, and it never throws. The check is unauthenticated: no
+ * token is read, stored, logged or embedded in a request.
  */
+import { MAX_RETRY_DELAY_MS, parseRetryAfter } from './requestCoordinator';
+
+/**
+ * GitHub rate-limit guidance: a numeric Retry-After is seconds; x-ratelimit-reset
+ * is a Unix epoch in seconds. Both are capped at 30 s so a broken header cannot
+ * freeze the update check.
+ */
+function rateLimitDelayMs(headers: Headers | null | undefined): number {
+  const retryAfter = parseRetryAfter(headers?.get?.('Retry-After') ?? null);
+  if (retryAfter !== null) return retryAfter;
+  const reset = headers?.get?.('x-ratelimit-reset') ?? null;
+  if (reset && /^\d+$/.test(reset.trim())) {
+    return Math.min(MAX_RETRY_DELAY_MS, Math.max(0, Number(reset) * 1000 - Date.now()));
+  }
+  return 1000;
+}
 
 export const RELEASES_API =
   'https://api.github.com/repos/Avithegod2010/MU-Weather/releases/latest';
@@ -110,27 +127,41 @@ export function parseRelease(payload: unknown): UpdateInfo | null {
 export async function fetchLatestRelease(
   timeoutMs = 12000,
 ): Promise<{ ok: true; info: UpdateInfo } | { ok: false; reason: 'offline' | 'http' | 'shape' }> {
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  try {
+  // At most ONE delayed retry, only for GitHub's rate-limit responses.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    if (controller) {
-      timer = setTimeout(() => controller.abort(), timeoutMs);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let response: Response;
+    try {
+      if (controller) timer = setTimeout(() => controller.abort(), timeoutMs);
+      response = await fetch(RELEASES_API, {
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'MU-Weather',
+        },
+        signal: controller ? controller.signal : undefined,
+      });
+    } catch {
+      return { ok: false, reason: 'offline' };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
-    const response = await fetch(RELEASES_API, {
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'MU-Weather-Android',
-      },
-      signal: controller ? controller.signal : undefined,
-    });
-    if (!response.ok) return { ok: false, reason: 'http' };
-    const payload: unknown = await response.json();
-    const info = parseRelease(payload);
-    if (!info) return { ok: false, reason: 'shape' };
-    return { ok: true, info };
-  } catch {
-    return { ok: false, reason: 'offline' };
-  } finally {
-    if (timer) clearTimeout(timer);
+
+    if (!response.ok) {
+      if ((response.status === 403 || response.status === 429) && attempt === 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, rateLimitDelayMs(response.headers)));
+        continue;
+      }
+      return { ok: false, reason: 'http' };
+    }
+    try {
+      const payload: unknown = await response.json();
+      const info = parseRelease(payload);
+      if (!info) return { ok: false, reason: 'shape' };
+      return { ok: true, info };
+    } catch {
+      return { ok: false, reason: 'offline' };
+    }
   }
+  return { ok: false, reason: 'http' };
 }
