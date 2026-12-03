@@ -16,6 +16,8 @@ Personalization and localization. This release is a direct answer to issue #8: a
 - **Follow system language** - optional; the device locale is read through `Intl`, so no extra native dependency or permission. The setup flow also preselects it on a fresh install.
 - **Localized home-screen widgets** - widgets now restore the app language in their own JS task before drawing, so the radar, sun, large, dashboard and multi-city tiles speak the same language as the app.
 - **`npm run audit:hardcoded`** - a new CI gate that fails when an English string escapes the catalogs.
+- **Community & support** - a new settings screen with the Telegram group, bug and feature links to GitHub, translation feedback, star/source/more-projects rows and a native share, so there is finally a way to reach the developer from inside the app.
+- **In-app updates** - the app asks GitHub Releases whether a newer version exists, then downloads the matching APK and hands it to the Android installer. Off by default; when enabled the check runs at most once every six hours, and installing always needs a tap.
 
 ### Changed
 - **Location permission is no longer requested on launch.** It is asked only from an explicit "use my location" button, in setup or on the empty home screen. Manual city search is always available.

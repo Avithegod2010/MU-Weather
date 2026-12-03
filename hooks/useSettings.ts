@@ -115,6 +115,12 @@ export interface AppSettings {
    * `language` stays authoritative when this is off.
    */
   languageFollowsSystem: boolean;
+  /**
+   * Ask GitHub Releases for a newer APK on launch. The check is throttled to
+   * once every six hours and never installs anything by itself - the installer
+   * always needs a tap.
+   */
+  autoUpdateCheck: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -154,6 +160,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   /** Every card visible is what shipped before the presets existed. */
   dashboardPreset: 'advanced',
   languageFollowsSystem: false,
+  autoUpdateCheck: false,
   /** Default comparison model shown first in the model-comparison screen — can be
    *  changed in Settings → "Model comparison". Does not affect the home forecast
    *  (that always uses the primary ECMWF model); only gates the comparison screen
