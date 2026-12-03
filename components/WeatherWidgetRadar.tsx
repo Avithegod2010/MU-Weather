@@ -10,8 +10,8 @@ import {
 import type { RadarFrameSet } from '../utils/radar';
 
 /**
- * Radar-snapshot widget (2×2): a FIXED 4×2-tile Web-Mercator window (CARTO
- * dark base + the newest OBSERVED RainViewer frame on top), centred on the
+ * Radar-snapshot widget (2×2): a FIXED 4×2-tile Web-Mercator window (a locally
+ * drawn dark grid + the newest OBSERVED RainViewer frame on top), centred on the
  * location. Tiles are remote https ImageWidgets the library loads natively —
  * no map SDK, no Skia, no files.
  *
@@ -22,7 +22,7 @@ import type { RadarFrameSet } from '../utils/radar';
  * Tapping opens the in-app animated radar. Stale frames dim the snapshot.
  */
 
-const RADAR_ATTRIBUTION = 'RainViewer · CARTO';
+const RADAR_ATTRIBUTION = 'RainViewer';
 const ROOT_W = 220;
 const ROOT_H = 148;
 const COLS = 4;

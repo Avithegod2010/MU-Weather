@@ -204,7 +204,14 @@ export function HomeScreen() {
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const favoritesState = useFavorites();
-  const weather = useWeather(active);
+  // Settings must be read before the weather hook: its refresh cadence and
+  // low-data switch are passed down, so a settings change re-arms the timer.
+  const { settings, updateSettings } = useSettings();
+  const weather = useWeather(
+    active,
+    settings.weatherRefreshMinutes,
+    settings.lowDataMode,
+  );
   const comfort = useComfortJournal();
   const pastDays = usePastDays(active);
   const climateNormals = useClimateNormals(active);
@@ -221,7 +228,6 @@ export function HomeScreen() {
     weather.data?.utcOffsetSeconds ?? null,
     weather.data?.fetchedAt ?? 0,
   );
-  const { settings, updateSettings } = useSettings();
   // Owned here rather than in the settings sheet so the launch check can run
   // even if the person never opens settings.
   const appUpdate = useAppUpdate(settings.autoUpdateCheck);
@@ -352,7 +358,11 @@ export function HomeScreen() {
       materialYouPalette,
     ],
   );
-  const alertState = useAlerts(weather.data, FEATURES.backgroundAlerts && settings.backgroundAlerts);
+  const alertState = useAlerts(
+    weather.data,
+    FEATURES.backgroundAlerts && settings.backgroundAlerts,
+    settings.backgroundRefreshMinutes,
+  );
   const forecastSourceLabel = t('src_forecast');
   const officialSourceLabel = t('card_warnings');
   const observationSourceLabel = t('provider_current_observation');

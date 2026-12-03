@@ -22,10 +22,11 @@ import type { AppTheme } from '../theme/palettes';
  * on-screen controls. No native map SDK, no Google Maps API key, no billing -
  * it renders identically in Expo Go and in a release APK.
  *
- * Two tile layers are stacked: the keyless CARTO raster base map underneath and,
- * while a radar frame is supplied, the RainViewer radar tiles on top. The layers
- * are separate memoized components, and the base layer's props do not change
- * while frames play, so a frame switch swaps only the radar layer's tile URLs;
+ * Two layers are stacked: a locally drawn dark Mercator grid underneath (or an
+ * optional keyed basemap, when configured) and, while a radar frame is supplied,
+ * the RainViewer radar tiles on top. The layers are separate memoized
+ * components, and the base layer's props do not change while frames play, so a
+ * frame switch swaps only the radar layer's tile URLs;
  * every cell keeps a stable `${zoom}:{col}:{row}` key, so tiles that persist
  * across a pan or a frame are never re-mounted and the image cache is reused.
  *
@@ -48,8 +49,11 @@ interface RadarTileMapProps {
   /** Point the pin marks and the recenter control snaps to. */
   latitude: number;
   longitude: number;
-  /** Base raster template with {z}/{x}/{y} placeholders (utils/radar BASE_TILE_URL). */
-  baseUrlTemplate: string;
+  /**
+   * Optional licensed basemap template with {z}/{x}/{y} placeholders. Null (the
+   * default) draws a plain dark Mercator grid — no third-party basemap request.
+   */
+  baseUrlTemplate: string | null;
   /** Radar template for the current frame, or null while frames are unavailable. */
   radarUrlTemplate: string | null;
   /** Tile edge in pixels - the grid math and the served tiles must agree (256). */
@@ -133,6 +137,32 @@ const TileLayer = React.memo(function TileLayer({
             opacity !== undefined && { opacity },
           ]}
           fadeDuration={0}
+          accessible={false}
+          accessibilityElementsHidden
+        />
+      ))}
+    </>
+  );
+});
+
+/**
+ * Keyless base: one faintly outlined cell per Mercator tile. Cells keep the
+ * same stable keys as raster tiles, so panning and zooming stay pixel-perfect
+ * without asking any third party for basemap imagery.
+ */
+const GridBaseLayer = React.memo(function GridBaseLayer({
+  cells,
+  tileSize,
+}: Pick<TileLayerProps, 'cells' | 'tileSize'>) {
+  return (
+    <>
+      {cells.map((cell) => (
+        <View
+          key={cell.key}
+          style={[
+            styles.gridCell,
+            { left: cell.left, top: cell.top, width: tileSize, height: tileSize },
+          ]}
           accessible={false}
           accessibilityElementsHidden
         />
@@ -385,7 +415,11 @@ export function RadarTileMap({
             },
           ]}
         >
-          <TileLayer cells={cells} zoom={zoom} template={baseUrlTemplate} tileSize={tileSize} />
+          {baseUrlTemplate ? (
+            <TileLayer cells={cells} zoom={zoom} template={baseUrlTemplate} tileSize={tileSize} />
+          ) : (
+            <GridBaseLayer cells={cells} tileSize={tileSize} />
+          )}
           {radarUrlTemplate ? (
             <TileLayer
               cells={cells}
@@ -475,6 +509,11 @@ const styles = StyleSheet.create({
   },
   tile: {
     position: 'absolute',
+  },
+  gridCell: {
+    position: 'absolute',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.07)',
   },
   pin: {
     position: 'absolute',

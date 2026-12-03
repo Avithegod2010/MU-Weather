@@ -12,6 +12,7 @@
  * severity/expires/areaDesc), a coverage gate BEFORE any network, and a pure
  * parser exported for tests.
  */
+import { fetchWithPolicy, RequestError } from '../utils/requestCoordinator';
 
 export interface CanadaAlert {
   id: string;
@@ -140,18 +141,23 @@ export async function fetchCanadaAlerts(
   const url =
     `https://www.weather.gc.ca/api/app/v3/${lang}/Location/` +
     `${latitude.toFixed(4)},${longitude.toFixed(4)}?type=city`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  let response: Response;
+
+  let json: unknown;
   try {
-    response = await fetch(url, { signal: controller.signal });
+    json = await fetchWithPolicy<unknown>(url, {
+      key: url,
+      timeoutMs: FETCH_TIMEOUT_MS,
+      traceName: 'canada.alerts',
+    });
   } catch (error) {
-    clearTimeout(timer);
-    const isAbort = error instanceof Error && error.name === 'AbortError';
-    throw new Error(isAbort ? 'The request timed out.' : 'No internet connection.');
+    // Keep the previous error vocabulary for the card's failure state.
+    if (error instanceof RequestError && (error.kind === 'abort' || error.kind === 'timeout')) {
+      throw new Error('The request timed out.');
+    }
+    if (error instanceof RequestError && error.status >= 400) {
+      throw new Error(`ECCC alert feed failed (${error.status}).`);
+    }
+    throw new Error('No internet connection.');
   }
-  clearTimeout(timer);
-  if (!response.ok) throw new Error(`ECCC alert feed failed (${response.status}).`);
-  const json: unknown = await response.json();
   return parseCanadaAlerts(json, null);
 }

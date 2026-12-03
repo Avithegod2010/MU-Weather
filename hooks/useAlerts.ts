@@ -38,7 +38,11 @@ Notifications.setNotificationHandler({
   }),
 });
 
-export function useAlerts(data: WeatherBundle | null, backgroundEnabled: boolean) {
+export function useAlerts(
+  data: WeatherBundle | null,
+  backgroundEnabled: boolean,
+  backgroundRefreshMinutes = 30,
+) {
   const [settings, setSettings] = useState<AlertSettings>(DEFAULT_ALERT_SETTINGS);
   const [ready, setReady] = useState(false);
   const [activeAlerts, setActiveAlerts] = useState<TriggeredAlert[]>([]);
@@ -137,8 +141,11 @@ export function useAlerts(data: WeatherBundle | null, backgroundEnabled: boolean
       if (cancelled) return;
 
       const anyAlertEnabled = isAnyRuleEnabled(settings);
+      const interval = [30, 60, 120, 360].includes(backgroundRefreshMinutes)
+        ? backgroundRefreshMinutes
+        : 30;
       if (backgroundEnabled && (anyAlertEnabled || digestOn)) {
-        void registerBackgroundAlerts();
+        void registerBackgroundAlerts(interval);
         return;
       }
       // Widget-only users: a placed widget promises 30-minute freshness (its own
@@ -148,7 +155,7 @@ export function useAlerts(data: WeatherBundle | null, backgroundEnabled: boolean
       const inUse = await areWidgetsInUse();
       if (cancelled) return;
       if (backgroundEnabled && inUse) {
-        void registerBackgroundAlerts();
+        void registerBackgroundAlerts(interval);
       } else {
         void unregisterBackgroundAlerts();
       }
@@ -156,7 +163,7 @@ export function useAlerts(data: WeatherBundle | null, backgroundEnabled: boolean
     return () => {
       cancelled = true;
     };
-  }, [backgroundEnabled, settings, ready]);
+  }, [backgroundEnabled, settings, ready, backgroundRefreshMinutes]);
 
   return { settings, toggleAlert, updateQuietHours, updateFavoriteRefreshInterval, activeAlerts, ready };
 }

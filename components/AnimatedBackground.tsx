@@ -30,6 +30,7 @@ import Animated, {
 import { ParticleLayer, type ParticleKind } from './WeatherParticles';
 import { useReducedMotion } from '../utils/reduceMotion';
 import { hasSkia } from '../utils/skiaWeb';
+import { isBatterySaver } from '../utils/performanceSettings';
 import { setSkyBackdrop } from '../utils/skyBackdrop';
 import type { WeatherCondition } from '../theme/palettes';
 
@@ -105,7 +106,7 @@ export function AnimatedBackground({
 }: AnimatedBackgroundProps) {
   // Still when the OS asks for less motion or the sky animation is switched off.
   // Decorative rain and snow are skipped entirely in that case.
-  const reducedMotion = useReducedMotion() || !animated;
+  const reducedMotion = useReducedMotion() || !animated || isBatterySaver();
   const { width, height } = useWindowDimensions();
   // The sky is published to the liquid-glass highlight as a snapshot. Taken once shortly after
   // mount, then every 1.5 s while the sky moves. Under reduced motion the first snapshot stands.

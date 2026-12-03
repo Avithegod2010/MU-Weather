@@ -129,11 +129,17 @@ if (!globalScope.__muBgAlertTaskDefined) {
   });
 }
 
-export async function registerBackgroundAlerts(): Promise<void> {
+export async function registerBackgroundAlerts(minimumIntervalMinutes = 30): Promise<void> {
   try {
-    // minimumInterval is in MINUTES per expo-background-task types.
+    // minimumInterval is in MINUTES per expo-background-task types. The user's
+    // Background refresh setting is validated to 30/60/120/360, so this never
+    // asks for a cadence below the platform's 15-minute floor.
+    const interval =
+      Number.isFinite(minimumIntervalMinutes) && minimumIntervalMinutes >= 15
+        ? Math.round(minimumIntervalMinutes)
+        : 30;
     await BackgroundTask.registerTaskAsync(BACKGROUND_ALERT_TASK, {
-      minimumInterval: 30,
+      minimumInterval: interval,
     });
   } catch {
     // Registration can fail on some devices/launchers - non-critical.

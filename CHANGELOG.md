@@ -2,6 +2,26 @@
 
 All notable changes to MU Weather. The app is keyless and offline-friendly by design - every release keeps that promise.
 
+## [1.7.0] - 2026-12-03 (release candidate)
+
+Performance, reliability and efficiency. No feature removed, no forecast accuracy traded away.
+
+### Added
+- **Measured baseline** - release-size history, APK composition by architecture, on-device cold start/memory where measurable, and a static request/cache profile. See `PERFORMANCE.md`.
+- **Low-data mode** - skips radar basemap tiles and stops open-app refreshes while the app is in the background.
+- **User-controlled refresh cadence** - forecast refresh while open (15/30/60/120 min) and background refresh (30/60/120/360 min). Obsolete in-flight weather requests are now aborted instead of merely ignored.
+- **Battery saver** - stops the animated sky clock and its 1.5-second Skia snapshot loop; leaves all weather data and warnings intact.
+- **Storage & cache screen** - reports the app's own AsyncStorage footprint and clears only an explicit allowlist of pure weather caches. Settings, journal, favourites, alerts and logs are never touched.
+- **Privacy-safe diagnostics** - the exported report omits city, coordinates and widget city names by default. An explicit Settings switch opts in. The report now lists each provider's last recorded successful update.
+- **Provider credits** - Open-Meteo, CAMS ENSEMBLE, CMIP6, marine model providers, RainViewer, MeteoAlarm/EUMETNET, MET Norway, NWS, ECCC and NOAA SWPC are credited in the app and in the documentation.
+- **R8 + resource shrinking for release builds** - a config plugin enables minification only for `release`, with keep rules grounded in the native libraries actually shipped. Verified by configuration probes; requires the release build and device smoke test before it can be claimed as measured.
+
+### Changed
+- Repeated GET requests are deduplicated in flight and retried with exponential backoff on network failures, HTTP 429 and 5xx, honouring `Retry-After`. Other 4xx responses are never retried, and aborts stop immediately.
+- MET Norway and NWS requests now identify the app with a real User-Agent; MET Norway coordinates are truncated to four decimals.
+- GitHub Releases checks identify the app and handle rate limiting without retry storms.
+- The keyless CARTO basemap URL was removed: CARTO's 2026 terms require an owner-issued API key on every tile. The radar keeps working over its own dark grid; see `docs/v1.7.0/size.md` for the free-key path.
+
 ## [1.6.0] - 2026-12-03
 
 Personalization and localization. This release is a direct answer to issue #8: a complete Russian catalog, a real first-launch setup, and a dashboard you can arrange yourself.

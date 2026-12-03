@@ -14,6 +14,7 @@ import type {
   WeatherBundle,
 } from './types';
 import { traceAsync } from '../utils/performanceTracing';
+import { fetchWithPolicy, RequestError } from '../utils/requestCoordinator';
 
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const AIR_QUALITY_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
@@ -23,36 +24,56 @@ export type ApiErrorKind = 'network' | 'server' | 'parse' | 'unknown';
 
 export class ApiError extends Error {
   kind: ApiErrorKind;
+  /** HTTP status when a response arrived, 0 for transport/abort failures. */
+  status: number;
 
-  constructor(message: string, kind: ApiErrorKind) {
+  constructor(message: string, kind: ApiErrorKind, status = 0) {
     super(message);
     this.name = 'ApiError';
     this.kind = kind;
+    this.status = status;
   }
 }
 
-async function fetchJson<T>(url: string, timeoutMs = 15000): Promise<T> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  let response: Response;
+/**
+ * GET JSON through the shared reliability policy. The URL is the de-dupe key:
+ * concurrent callers asking for the exact same resource pay for one request.
+ * Retried status/transport failures still surface with the original `ApiError`
+ * kinds ('network' / 'server' / 'parse') so offline policy is unchanged.
+ */
+async function fetchJson<T>(
+  url: string,
+  timeoutMs = 15000,
+  signal?: AbortSignal,
+  maxRetries?: number,
+): Promise<T> {
   try {
-    response = await fetch(url, { signal: controller.signal });
+    return await fetchWithPolicy<T>(url, {
+      key: url,
+      timeoutMs,
+      signal,
+      maxRetries,
+      traceName: 'open-meteo.fetch-json',
+    });
   } catch (error) {
-    clearTimeout(timer);
-    const isAbort = error instanceof Error && error.name === 'AbortError';
-    throw new ApiError(
-      isAbort ? 'The request timed out.' : 'No internet connection.',
-      'network',
-    );
-  }
-  clearTimeout(timer);
-  if (!response.ok) {
-    throw new ApiError(`Service responded with ${response.status}.`, 'server');
-  }
-  try {
-    return (await response.json()) as T;
-  } catch {
-    throw new ApiError('Received malformed data.', 'parse');
+    if (error instanceof RequestError) {
+      switch (error.kind) {
+        case 'parse':
+          throw new ApiError('Received malformed data.', 'parse', error.status);
+        case 'abort':
+          throw new ApiError('The request was cancelled.', 'network', error.status);
+        case 'timeout':
+          throw new ApiError('The request timed out.', 'network', error.status);
+        case 'http':
+        case 'server':
+        case 'rate_limited':
+          throw new ApiError(`Service responded with ${error.status}.`, 'server', error.status);
+        case 'network':
+        default:
+          throw new ApiError('No internet connection.', 'network', error.status);
+      }
+    }
+    throw new ApiError('Something went wrong.', 'unknown');
   }
 }
 
@@ -209,7 +230,11 @@ export function buildAqiDayPeaks(points: AqiHourPoint[]): AqiDayPeak[] {
  * Deliberately separate from the main weather fetch so the primary call's
  * contracts (slice(0,24) = next 24 h, forecast_hours=120) stay untouched.
  */
-export async function fetchAqiHistory(latitude: number, longitude: number): Promise<AqiHourPoint[]> {
+export async function fetchAqiHistory(
+  latitude: number,
+  longitude: number,
+  signal?: AbortSignal,
+): Promise<AqiHourPoint[]> {
   const params = new URLSearchParams({
     latitude: latitude.toFixed(4),
     longitude: longitude.toFixed(4),
@@ -217,7 +242,7 @@ export async function fetchAqiHistory(latitude: number, longitude: number): Prom
     past_days: '31',
     timezone: 'auto',
   }).toString();
-  const response = await fetchJson<AirQualityResponse>(`${AIR_QUALITY_URL}?${params}`, 15000);
+  const response = await fetchJson<AirQualityResponse>(`${AIR_QUALITY_URL}?${params}`, 15000, signal);
   return buildAqiHourly(response, Number.MAX_SAFE_INTEGER);
 }
 
@@ -244,7 +269,7 @@ function buildCurrent(response: ForecastResponse): BaseCurrentConditions {
   };
 }
 
-async function fetchWeatherImpl(location: GeoLocation): Promise<WeatherBundle> {
+async function fetchWeatherImpl(location: GeoLocation, signal?: AbortSignal): Promise<WeatherBundle> {
   const forecastParams = new URLSearchParams({
     latitude: location.latitude.toFixed(4),
     longitude: location.longitude.toFixed(4),
@@ -272,8 +297,11 @@ async function fetchWeatherImpl(location: GeoLocation): Promise<WeatherBundle> {
   }).toString();
 
   const [forecastResult, aqiResult] = await Promise.allSettled([
-    fetchJson<ForecastResponse>(`${FORECAST_URL}?${forecastParams}`),
-    fetchJson<AirQualityResponse>(`${AIR_QUALITY_URL}?${aqiParams}`, 12000),
+    fetchJson<ForecastResponse>(`${FORECAST_URL}?${forecastParams}`, 15000, signal),
+    // The AQI side of the bundle is optional and has an independent 12 s
+    // deadline; fail fast there so a flaky secondary provider cannot stall the
+    // whole forecast (and cannot change request counts for partial failures).
+    fetchJson<AirQualityResponse>(`${AIR_QUALITY_URL}?${aqiParams}`, 12000, signal, 0),
   ]);
 
   if (forecastResult.status === 'rejected') {
@@ -345,11 +373,11 @@ async function fetchWeatherImpl(location: GeoLocation): Promise<WeatherBundle> {
   };
 }
 
-export function fetchWeather(location: GeoLocation): Promise<WeatherBundle> {
-  return traceAsync('open-meteo.fetch-weather', () => fetchWeatherImpl(location));
+export function fetchWeather(location: GeoLocation, signal?: AbortSignal): Promise<WeatherBundle> {
+  return traceAsync('open-meteo.fetch-weather', () => fetchWeatherImpl(location, signal));
 }
 
-export async function searchCities(query: string): Promise<GeoLocation[]> {
+export async function searchCities(query: string, signal?: AbortSignal): Promise<GeoLocation[]> {
   const params = new URLSearchParams({
     name: query.trim(),
     count: '12',
@@ -357,7 +385,7 @@ export async function searchCities(query: string): Promise<GeoLocation[]> {
     format: 'json',
   }).toString();
 
-  const data = await fetchJson<GeocodingResponse>(`${GEOCODING_URL}?${params}`);
+  const data = await fetchJson<GeocodingResponse>(`${GEOCODING_URL}?${params}`, 15000, signal);
   if (!data.results?.length) return [];
 
   const seen = new Set<string>();

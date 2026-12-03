@@ -53,6 +53,12 @@
 | --- | --- | --- |
 | Check the 16-day forecast, hourly conditions and the next chance of rain. | Play or scrub the radar timeline. See official warnings in supported regions. | Choose your own cards and order, pick Material You colours on Android 12 or newer, and use any of 16 languages. |
 
+### ⚡ Performance and data (v1.7.0 RC)
+
+Settings → **Performance & data** has a low-data mode, user-controlled foreground and background refresh intervals, a battery saver, and a cache manager that clears only weather caches — never your settings, journal, favourites or alerts. Diagnostics exports are privacy-safe by default: no city or coordinates leave the device unless you switch that on explicitly.
+
+The radar no longer loads a third-party basemap without an API key: it draws RainViewer frames over MU Weather's own dark grid. The measured baseline and the provider-compliance summary live in [PERFORMANCE.md](PERFORMANCE.md); the current published build is still the v1.6.0 APK linked below until the v1.7.0 release candidate is approved.
+
 <a name="install"></a>
 
 ## ⬇️ Install

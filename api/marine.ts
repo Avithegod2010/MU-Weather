@@ -1,4 +1,5 @@
 import { buildMarineCacheEntry, loadMarineCache, saveMarineCache, type MarineCacheEntry } from '../utils/marine';
+import { fetchWithPolicy } from '../utils/requestCoordinator';
 
 /** Open-Meteo Marine API: keyless, DWD ICON Wave. Attribution lives on the card footer. */
 const MARINE_URL = 'https://marine-api.open-meteo.com/v1/marine';
@@ -77,74 +78,71 @@ export async function fetchMarineSnapshot(lat: number, lon: number): Promise<Mar
     timezone: 'auto',
   }).toString();
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
-  try {
-    const response = await fetch(`${MARINE_URL}?${params}`, { signal: controller.signal });
-    if (!response.ok) throw new Error(`Marine responded ${response.status}`);
-    const json = (await response.json()) as {
-      current?: MarineCurrentPayload;
-      hourly?: MarineHourlyPayload;
-    };
-    const current = json?.current;
-    const waveHeight = current ? toFinite(current.wave_height) : null;
-    // Inland (and any malformed payload): all-null current → hide the card.
-    if (waveHeight === null) throw new Error('Inland location');
-    const hourly = json?.hourly;
-    const times = hourly?.time ?? [];
-    // Current time is `YYYY-MM-DDTHH:mm` (no seconds); hourly is hourly ISO.
-    // Take the next 24 hourly points at/after the current timestamp.
-    const currentStamp = typeof (current as { time?: unknown }).time === 'string'
-      ? ((current as { time?: unknown }).time as string)
-      : '';
-    let startIndex = times.findIndex((stamp) => stamp >= currentStamp);
-    if (startIndex < 0) startIndex = 0;
-    const window = times.slice(startIndex, startIndex + 24);
-    const at = (arr: (number | null)[] | undefined, i: number): number | null =>
-      arr ? toFinite(arr[startIndex + i]) : null;
-    const hours = window.map((time, i) => ({
-      time,
-      waveHeight: at(hourly?.wave_height, i),
-      waveDirection: at(hourly?.wave_direction, i),
-      wavePeriod: at(hourly?.wave_period, i),
-      swellHeight: at(hourly?.swell_wave_height, i),
-      swellDirection: at(hourly?.swell_wave_direction, i),
-      swellPeriod: at(hourly?.swell_wave_period, i),
-      seaTemp: at(hourly?.sea_surface_temperature, i),
-    }));
-    // Swell "now" prefers the hourly grid aligned to the current stamp (the
-    // current block carries no swell vars); falls back to the first hour.
-    const swellNow = hours[0] ?? null;
-    const heights = hours.map((hour) => hour.waveHeight);
-    const finite = heights.filter((value): value is number => value !== null);
-    const entry = buildMarineCacheEntry(
-      lat,
-      lon,
-      {
-        waveHeight,
-        waveDirection: current ? toFinite(current.wave_direction) : null,
-        wavePeriod: current ? toFinite(current.wave_period) : null,
-        swellHeight: swellNow ? swellNow.swellHeight : null,
-        swellDirection: swellNow ? swellNow.swellDirection : null,
-        swellPeriod: swellNow ? swellNow.swellPeriod : null,
-        seaTemp: current ? toFinite(current.sea_surface_temperature) : null,
-      },
-      hours,
-      Date.now(),
-    );
-    void saveMarineCache(entry);
-    return {
-      waveHeight: entry.waveHeight,
-      waveDirection: entry.waveDirection,
-      wavePeriod: entry.wavePeriod,
-      seaSurfaceTemperature: entry.seaTemp,
-      swellHeight: entry.swellHeight,
-      swellDirection: entry.swellDirection,
-      swellPeriod: entry.swellPeriod,
-      max24h: finite.length ? Math.max(...finite) : null,
-      fetchedAt: entry.fetchedAt,
-    };
-  } finally {
-    clearTimeout(timer);
-  }
+  const url = `${MARINE_URL}?${params}`;
+  const json = await fetchWithPolicy<{
+    current?: MarineCurrentPayload;
+    hourly?: MarineHourlyPayload;
+  }>(url, {
+    key: url,
+    timeoutMs: 12000,
+    traceName: 'marine.snapshot',
+  });
+  const current = json?.current;
+  const waveHeight = current ? toFinite(current.wave_height) : null;
+  // Inland (and any malformed payload): all-null current → hide the card.
+  if (waveHeight === null) throw new Error('Inland location');
+  const hourly = json?.hourly;
+  const times = hourly?.time ?? [];
+  // Current time is `YYYY-MM-DDTHH:mm` (no seconds); hourly is hourly ISO.
+  // Take the next 24 hourly points at/after the current timestamp.
+  const currentStamp = typeof (current as { time?: unknown }).time === 'string'
+    ? ((current as { time?: unknown }).time as string)
+    : '';
+  let startIndex = times.findIndex((stamp) => stamp >= currentStamp);
+  if (startIndex < 0) startIndex = 0;
+  const window = times.slice(startIndex, startIndex + 24);
+  const at = (arr: (number | null)[] | undefined, i: number): number | null =>
+    arr ? toFinite(arr[startIndex + i]) : null;
+  const hours = window.map((time, i) => ({
+    time,
+    waveHeight: at(hourly?.wave_height, i),
+    waveDirection: at(hourly?.wave_direction, i),
+    wavePeriod: at(hourly?.wave_period, i),
+    swellHeight: at(hourly?.swell_wave_height, i),
+    swellDirection: at(hourly?.swell_wave_direction, i),
+    swellPeriod: at(hourly?.swell_wave_period, i),
+    seaTemp: at(hourly?.sea_surface_temperature, i),
+  }));
+  // Swell "now" prefers the hourly grid aligned to the current stamp (the
+  // current block carries no swell vars); falls back to the first hour.
+  const swellNow = hours[0] ?? null;
+  const heights = hours.map((hour) => hour.waveHeight);
+  const finite = heights.filter((value): value is number => value !== null);
+  const entry = buildMarineCacheEntry(
+    lat,
+    lon,
+    {
+      waveHeight,
+      waveDirection: current ? toFinite(current.wave_direction) : null,
+      wavePeriod: current ? toFinite(current.wave_period) : null,
+      swellHeight: swellNow ? swellNow.swellHeight : null,
+      swellDirection: swellNow ? swellNow.swellDirection : null,
+      swellPeriod: swellNow ? swellNow.swellPeriod : null,
+      seaTemp: current ? toFinite(current.sea_surface_temperature) : null,
+    },
+    hours,
+    Date.now(),
+  );
+  void saveMarineCache(entry);
+  return {
+    waveHeight: entry.waveHeight,
+    waveDirection: entry.waveDirection,
+    wavePeriod: entry.wavePeriod,
+    seaSurfaceTemperature: entry.seaTemp,
+    swellHeight: entry.swellHeight,
+    swellDirection: entry.swellDirection,
+    swellPeriod: entry.swellPeriod,
+    max24h: finite.length ? Math.max(...finite) : null,
+    fetchedAt: entry.fetchedAt,
+  };
 }

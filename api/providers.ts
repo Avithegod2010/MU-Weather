@@ -10,10 +10,20 @@ import type {
 } from './types';
 import { RAIN_EVENT_THRESHOLD_MM } from './rain';
 import { traceAsync } from '../utils/performanceTracing';
+import { fetchWithPolicy } from '../utils/requestCoordinator';
 import {
   MIN_RAIN_EPISODE_ENSEMBLE_MEMBERS,
   summarizeEnsembleRainEpisodes,
 } from '../utils/ensembleRainEpisodeMath';
+
+/**
+ * MET Norway's terms ask clients to identify themselves and to truncate (not
+ * round) coordinates to four decimals. Truncating toward zero keeps a request
+ * inside the caller's requested grid cell instead of nudging it across an edge.
+ */
+function truncatedCoord(value: number): string {
+  return (Math.trunc(value * 10_000) / 10_000).toFixed(4);
+}
 
 export interface ProviderCheck {
   status: 'idle' | 'checking' | 'ok' | 'error';
@@ -47,25 +57,20 @@ export async function fetchYearAgo(lat: number, lon: number): Promise<Historical
     timezone: 'auto',
   }).toString();
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
-  try {
-    const response = await fetch(`https://archive-api.open-meteo.com/v1/archive?${params}`, {
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error(`Archive responded ${response.status}`);
-    const json = await response.json();
-    const daily = json?.daily;
-    if (!daily?.time?.length) throw new Error('No archive data');
-    return {
-      date: dateStr,
-      tMax: daily.temperature_2m_max?.[0] ?? 0,
-      tMin: daily.temperature_2m_min?.[0] ?? 0,
-      weatherCode: daily.weather_code?.[0] ?? 3,
-    };
-  } finally {
-    clearTimeout(timer);
-  }
+  const url = `https://archive-api.open-meteo.com/v1/archive?${params}`;
+  const json = await fetchWithPolicy<{ daily?: ArchiveDailyPayload }>(url, {
+    key: url,
+    timeoutMs: 12000,
+    traceName: 'archive.year-ago',
+  });
+  const daily = json?.daily;
+  if (!daily?.time?.length) throw new Error('No archive data');
+  return {
+    date: dateStr,
+    tMax: daily.temperature_2m_max?.[0] ?? 0,
+    tMin: daily.temperature_2m_min?.[0] ?? 0,
+    weatherCode: daily.weather_code?.[0] ?? 3,
+  };
 }
 
 interface ArchiveDailyPayload {
@@ -102,36 +107,31 @@ async function requestArchiveWindow(
     timezone: 'auto',
   }).toString();
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
-  try {
-    const response = await fetch(`https://archive-api.open-meteo.com/v1/archive?${params}`, {
-      signal: controller.signal,
+  const url = `https://archive-api.open-meteo.com/v1/archive?${params}`;
+  const json = await fetchWithPolicy<{ daily?: ArchiveDailyPayload }>(url, {
+    key: url,
+    timeoutMs: 12000,
+    traceName: 'archive.window',
+  });
+  const daily: ArchiveDailyPayload | undefined = json?.daily;
+  if (!daily?.time?.length) throw new Error('No archive data');
+  const days: PastDayActual[] = [];
+  for (let i = 0; i < daily.time.length; i++) {
+    const tMax = daily.temperature_2m_max?.[i];
+    const tMin = daily.temperature_2m_min?.[i];
+    // Skip lagging days with incomplete rows instead of inventing values.
+    if (typeof tMax !== 'number' || typeof tMin !== 'number') continue;
+    const wind = daily.wind_speed_10m_max?.[i];
+    days.push({
+      date: daily.time[i] as string,
+      tMax,
+      tMin,
+      precipSum: daily.precipitation_sum?.[i] ?? 0,
+      weatherCode: daily.weather_code?.[i] ?? 3,
+      windMax: typeof wind === 'number' ? wind : null,
     });
-    if (!response.ok) throw new Error(`Archive responded ${response.status}`);
-    const json = await response.json();
-    const daily: ArchiveDailyPayload | undefined = json?.daily;
-    if (!daily?.time?.length) throw new Error('No archive data');
-    const days: PastDayActual[] = [];
-    for (let i = 0; i < daily.time.length; i++) {
-      const tMax = daily.temperature_2m_max?.[i];
-      const tMin = daily.temperature_2m_min?.[i];
-      // Skip lagging days with incomplete rows instead of inventing values.
-      if (typeof tMax !== 'number' || typeof tMin !== 'number') continue;
-      const wind = daily.wind_speed_10m_max?.[i];
-      days.push({
-        date: daily.time[i] as string,
-        tMax,
-        tMin,
-        precipSum: daily.precipitation_sum?.[i] ?? 0,
-        weatherCode: daily.weather_code?.[i] ?? 3,
-        windMax: typeof wind === 'number' ? wind : null,
-      });
-    }
-    return days;
-  } finally {
-    clearTimeout(timer);
   }
+  return days;
 }
 
 interface ArchiveHourlyPayload {
@@ -172,14 +172,13 @@ export async function fetchHourlyWeatherActuals(
     timezone: 'auto',
   }).toString();
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const url = `https://archive-api.open-meteo.com/v1/archive?${params}`;
   try {
-    const response = await fetch(`https://archive-api.open-meteo.com/v1/archive?${params}`, {
-      signal: controller.signal,
+    const json = await fetchWithPolicy<{ hourly?: ArchiveHourlyPayload }>(url, {
+      key: url,
+      timeoutMs: 15000,
+      traceName: 'archive.hourly-actuals',
     });
-    if (!response.ok) return null;
-    const json = await response.json();
     const hourly: ArchiveHourlyPayload | undefined = json?.hourly;
     if (!Array.isArray(hourly?.time)) return null;
     const observations: HourlyWeatherObservation[] = [];
@@ -199,8 +198,6 @@ export async function fetchHourlyWeatherActuals(
     return observations;
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -310,14 +307,13 @@ export async function fetchClimateNormals(lat: number, lon: number): Promise<Mon
     timezone: 'auto',
   }).toString();
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const url = `https://archive-api.open-meteo.com/v1/archive?${params}`;
   try {
-    const response = await fetch(`https://archive-api.open-meteo.com/v1/archive?${params}`, {
-      signal: controller.signal,
+    const json = await fetchWithPolicy<{ daily?: ArchiveDailyPayload }>(url, {
+      key: url,
+      timeoutMs: 20000,
+      traceName: 'archive.climate-normals',
     });
-    if (!response.ok) throw new Error(`Archive responded ${response.status}`);
-    const json = await response.json();
     const daily: ArchiveDailyPayload | undefined = json?.daily;
     if (!daily?.time?.length) throw new Error('No archive data');
 
@@ -367,45 +363,42 @@ export async function fetchClimateNormals(lat: number, lon: number): Promise<Mon
     return months;
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
 export async function fetchMetNorway(lat: number, lon: number): Promise<number> {
-  const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
-  try {
-    const response = await fetch(url, {
-      headers: {
-        'User-Agent': 'MUWeather/1.0 (open-source weather app)',
-        Accept: 'application/json',
-      },
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error(`MET Norway responded ${response.status}`);
-    const json = await response.json();
-    const series = json?.properties?.timeseries;
-    if (!Array.isArray(series) || series.length === 0) throw new Error('Empty series');
+  const url =
+    'https://api.met.no/weatherapi/locationforecast/2.0/compact' +
+    `?lat=${truncatedCoord(lat)}&lon=${truncatedCoord(lon)}`;
+  const json = await fetchWithPolicy<{
+    properties?: { timeseries?: { time?: string; data?: { instant?: { details?: { air_temperature?: number } } } }[] };
+  }>(url, {
+    key: url,
+    headers: {
+      // MET Norway requires a real identifying User-Agent for every request.
+      'User-Agent': 'MU-Weather/1.7 github.com/Avithegod2010/MU-Weather',
+      Accept: 'application/json',
+    },
+    timeoutMs: 12000,
+    traceName: 'metnorway.check',
+  });
+  const series = json?.properties?.timeseries;
+  if (!Array.isArray(series) || series.length === 0) throw new Error('Empty series');
 
-    const now = Date.now();
-    let best: { temp: number; diff: number } | null = null;
-    for (const entry of series) {
-      const time = Date.parse(entry?.time ?? '');
-      if (Number.isNaN(time)) continue;
-      const temp = entry?.data?.instant?.details?.air_temperature;
-      if (typeof temp !== 'number') continue;
-      const diff = Math.abs(time - now);
-      if (!best || diff < best.diff) {
-        best = { temp, diff };
-      }
+  const now = Date.now();
+  let best: { temp: number; diff: number } | null = null;
+  for (const entry of series) {
+    const time = Date.parse(entry?.time ?? '');
+    if (Number.isNaN(time)) continue;
+    const temp = entry?.data?.instant?.details?.air_temperature;
+    if (typeof temp !== 'number') continue;
+    const diff = Math.abs(time - now);
+    if (!best || diff < best.diff) {
+      best = { temp, diff };
     }
-    if (!best) throw new Error('No usable timeseries entry');
-    return best.temp;
-  } finally {
-    clearTimeout(timer);
   }
+  if (!best) throw new Error('No usable timeseries entry');
+  return best.temp;
 }
 
 /** One single-day Archive-API observation; null when that day/region is unusable. */
@@ -419,14 +412,13 @@ async function fetchArchiveDay(lat: number, lon: number, dateStr: string): Promi
     timezone: 'auto',
   }).toString();
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
+  const url = `https://archive-api.open-meteo.com/v1/archive?${params}`;
   try {
-    const response = await fetch(`https://archive-api.open-meteo.com/v1/archive?${params}`, {
-      signal: controller.signal,
+    const json = await fetchWithPolicy<{ daily?: ArchiveDailyPayload }>(url, {
+      key: url,
+      timeoutMs: 12000,
+      traceName: 'archive.day',
     });
-    if (!response.ok) throw new Error(`Archive responded ${response.status}`);
-    const json = await response.json();
     const daily = json?.daily;
     if (!daily?.time?.length) throw new Error('No archive data');
     const tMax = daily.temperature_2m_max?.[0];
@@ -442,8 +434,6 @@ async function fetchArchiveDay(lat: number, lon: number, dateStr: string): Promi
     };
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -531,12 +521,13 @@ async function fetchEnsembleSpreadImpl(lat: number, lon: number): Promise<Ensemb
     models: 'icon_seamless',
   }).toString();
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const url = `${ENSEMBLE_URL}?${params}`;
   try {
-    const response = await fetch(`${ENSEMBLE_URL}?${params}`, { signal: controller.signal });
-    if (!response.ok) throw new Error(`Ensemble responded ${response.status}`);
-    const json = (await response.json()) as EnsembleApiResponse;
+    const json = await fetchWithPolicy<EnsembleApiResponse>(url, {
+      key: url,
+      timeoutMs: 15000,
+      traceName: 'ensemble.spread',
+    });
     const hourly = json?.hourly;
     const times = hourly?.time;
     if (!hourly || !Array.isArray(times) || times.length === 0) return null;
@@ -610,8 +601,6 @@ async function fetchEnsembleSpreadImpl(lat: number, lon: number): Promise<Ensemb
     return { points, rainEpisodes, members: memberTempKeys.length, fetchedAt: Date.now() };
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -688,14 +677,13 @@ export async function fetchModelForecast(lat: number, lon: number): Promise<Mode
     models: MODEL_KEYS.join(','),
   }).toString();
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const url = `https://api.open-meteo.com/v1/forecast?${params}`;
   try {
-    const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, {
-      signal: controller.signal,
+    const json = await fetchWithPolicy<{ daily?: MultiModelDaily }>(url, {
+      key: url,
+      timeoutMs: 15000,
+      traceName: 'forecast.multi-model',
     });
-    if (!response.ok) throw new Error(`Forecast responded ${response.status}`);
-    const json = (await response.json()) as { daily?: MultiModelDaily };
     const daily = json?.daily;
     const times = daily?.time;
     if (!daily || !Array.isArray(times) || times.length === 0) return null;
@@ -731,7 +719,5 @@ export async function fetchModelForecast(lat: number, lon: number): Promise<Mode
     return result.length > 0 ? result : null;
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
