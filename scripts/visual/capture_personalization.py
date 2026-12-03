@@ -17,6 +17,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).parent / 'visual'))
 import fixtures  # noqa: E402
@@ -126,14 +127,18 @@ def main() -> int:
 def _route_fixtures(context, base_url):
     forecast = json.dumps(fixtures.forecast('clear', True))
     aqi = json.dumps(fixtures.air_quality())
+    base_host = urlparse(base_url).hostname
 
     def route(r):
-        url = r.request.url
-        if 'api.open-meteo.com/v1/forecast' in url:
+        # Compare parsed hostnames, not substrings: a URL like
+        # https://evil.test/?x=api.open-meteo.com must not be served fixtures.
+        parsed = urlparse(r.request.url)
+        host = parsed.hostname or ''
+        if host == 'api.open-meteo.com' and parsed.path.startswith('/v1/forecast'):
             r.fulfill(status=200, content_type='application/json', body=forecast)
-        elif 'air-quality-api.open-meteo.com' in url:
+        elif host == 'air-quality-api.open-meteo.com':
             r.fulfill(status=200, content_type='application/json', body=aqi)
-        elif url.startswith(base_url):
+        elif host == base_host:
             r.continue_()
         else:
             r.abort()
