@@ -1021,39 +1021,8 @@ export function HomeScreen() {
 
       {active ? (
         <ScrollYProvider value={scrollY}>
-        <Animated.ScrollView
-          ref={scrollRef}
-          stickyHeaderIndices={[0]}
-          contentContainerStyle={[
-            styles.content,
-            theme.density === 'compact' && styles.contentCompact,
-            // Tablets and landscape use the width instead of stretching a phone
-            // column: cap the readable column and centre it.
-            {
-              maxWidth: responsive.contentMaxWidth,
-              width: '100%',
-              alignSelf: 'center',
-              paddingBottom: insets.bottom + 32,
-            },
-          ]}
-          showsVerticalScrollIndicator={false}
-          onScroll={scrollHandler}
-          scrollEventThrottle={16}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
-                haptics.light();
-                weather.refresh();
-              }}
-              // Ink, not a hardcoded white: the spinner sits on whatever sky the
-              // condition produces, and the platform pill needs no tint of ours.
-              tintColor={theme.textPrimary}
-              colors={[theme.textPrimary]}
-            />
-          }
-        >
-          <View style={[styles.header, { paddingTop: insets.top + 8, marginHorizontal: -16, paddingHorizontal: 16 }]}>
+        <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: insets.top + 8, paddingHorizontal: 16, zIndex: 20, elevation: 8 }}>
             <HeaderBackdrop color={theme.gradient[0]} />
             <Surface theme={theme} style={styles.iconButton}>
               <Pressable
@@ -1145,6 +1114,38 @@ export function HomeScreen() {
               </Surface>
             </View>
           </View>
+
+        <Animated.ScrollView
+          ref={scrollRef}
+          contentContainerStyle={[
+            styles.content,
+            theme.density === 'compact' && styles.contentCompact,
+            // Tablets and landscape use the width instead of stretching a phone
+            // column: cap the readable column and centre it.
+            {
+              maxWidth: responsive.contentMaxWidth,
+              width: '100%',
+              alignSelf: 'center',
+              paddingBottom: insets.bottom + 32,
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                haptics.light();
+                weather.refresh();
+              }}
+              // Ink, not a hardcoded white: the spinner sits on whatever sky the
+              // condition produces, and the platform pill needs no tint of ours.
+              tintColor={theme.textPrimary}
+              colors={[theme.textPrimary]}
+            />
+          }
+        >
 
           <OfflineBanner
             theme={theme}
@@ -1384,6 +1385,7 @@ export function HomeScreen() {
             <SkeletonDashboard theme={theme} />
           )}
         </Animated.ScrollView>
+        </View>
         </ScrollYProvider>
       ) : (
         <View style={[styles.noLocation, { paddingTop: insets.top + 24 }]}>
