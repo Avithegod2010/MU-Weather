@@ -65,6 +65,16 @@ The radar no longer loads a third-party basemap without an API key: it draws Rai
 
 Download the [universal APK](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.6.0/app-universal-release.apk) to your Android phone and open it to install. If you know your phone’s architecture, choose a smaller APK from the [release page](https://github.com/Avithegod2010/MU-Weather/releases/tag/v1.6.0).
 
+| APK | For | Size (v1.6.0) |
+| --- | --- | ---: |
+| [arm64-v8a](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.6.0/app-arm64-v8a-release.apk) | almost every phone made since ~2017 — the recommended download | 52.1 MB |
+| [armeabi-v7a](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.6.0/app-armeabi-v7a-release.apk) | older 32-bit devices | 42.7 MB |
+| [x86_64](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.6.0/app-x86_64-release.apk) | emulators and Intel tablets | 53.1 MB |
+| [universal](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.6.0/app-universal-release.apk) | when you are unsure | 132.9 MB |
+
+The v1.7.0 release candidate has not been published yet; these links stay on the
+latest published build until the RC is approved.
+
 <a name="-privacy--permissions"></a>
 
 <a name="privacy-and-offline-use"></a>
