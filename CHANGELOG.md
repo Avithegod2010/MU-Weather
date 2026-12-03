@@ -2,7 +2,7 @@
 
 All notable changes to MU Weather. The app is keyless and offline-friendly by design - every release keeps that promise.
 
-## [1.7.0] - 2026-12-03 (release candidate)
+## [1.7.0] - 2026-12-03
 
 Performance, reliability and efficiency. No feature removed, no forecast accuracy traded away.
 
