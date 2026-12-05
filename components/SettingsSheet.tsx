@@ -927,13 +927,27 @@ export function SettingsSheet({
         );
 
   return (
-    <Overlay theme={theme} visible={visible} onClose={onClose} panelStyle="bottom">
-      <View style={styles.grabberWrap}>
-        <View style={[styles.grabber, { backgroundColor: theme.textTertiary }]} />
-      </View>
-
+    <Overlay theme={theme} visible={visible} onClose={onClose} panelStyle="bottom" fullScreen>
       {view === 'main' ? (
-        <Text style={[styles.title, { color: inputColor }]}>{t('s_title')}</Text>
+        // A full-height route needs a real Back control at the top, not a
+        // grabber that implies a dismissible sheet.
+        <View style={styles.titleRow}>
+          <Pressable
+            onPress={() => {
+              haptics.select();
+              onClose();
+            }}
+            hitSlop={8}
+            style={styles.backButton}
+            accessibilityRole="button"
+            accessibilityLabel={t('a11y_close')}
+          >
+            <ChevronLeft size={24} color={inputColor} strokeWidth={2.4} />
+          </Pressable>
+          <Text style={[styles.title, { color: inputColor, flex: 1 }]} numberOfLines={1}>
+            {t('s_title')}
+          </Text>
+        </View>
       ) : (
         <View style={styles.titleRow}>
           <Pressable
@@ -1313,6 +1327,10 @@ export function SettingsSheet({
             />
           </View>
 
+          {/* Dashboard: its own group rather than the tail of Appearance. */}
+          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+            {t('dash_title')}
+          </Text>
           <Pressable
             onPress={() => {
               haptics.select();
@@ -2811,10 +2829,12 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   scrollHost: {
-    flexGrow: 0,
+    // Fill the panel so the ScrollView has a bounded height and can actually
+    // scroll. With flexGrow:0 the full-height route clipped its last rows.
+    flex: 1,
   },
   scrollArea: {
-    flexGrow: 0,
+    flex: 1,
   },
   scrollContent: {
     paddingBottom: 8,

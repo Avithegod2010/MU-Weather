@@ -176,6 +176,12 @@ interface OverlayProps {
   onClose: () => void;
   children: React.ReactNode;
   panelStyle?: 'top' | 'bottom';
+  /**
+   * Render as a full-height route instead of a sheet: no rounded corners, no
+   * 72% cap. Used by Settings, which needs room for its groups and a real Back
+   * control at the top.
+   */
+  fullScreen?: boolean;
 }
 
 export function Overlay({
@@ -184,6 +190,7 @@ export function Overlay({
   onClose,
   children,
   panelStyle = 'top',
+  fullScreen = false,
 }: OverlayProps) {
   const progress = useSharedValue(0);
   const insets = useSafeAreaInsets();
@@ -226,7 +233,7 @@ export function Overlay({
       <Animated.View
         style={[
           styles.panel,
-          isTop ? styles.panelTop : styles.panelBottom,
+          fullScreen ? styles.panelFull : isTop ? styles.panelTop : styles.panelBottom,
           panelStyleAnim,
           {
             backgroundColor: overlayPanelColor(theme),
@@ -271,6 +278,13 @@ const styles = StyleSheet.create({
   panelBottom: {
     bottom: 0,
     maxHeight: '72%',
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+  },
+  panelFull: {
+    top: 0,
+    bottom: 0,
+    borderRadius: 0,
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
   },
