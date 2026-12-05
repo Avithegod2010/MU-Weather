@@ -686,7 +686,7 @@ export function HomeScreen() {
    * The only place that asks for location permission. Returns a reason instead
    * of throwing so the setup flow can say what happened.
    */
-  const useDeviceLocation = useCallback(async (): Promise<{
+  const requestDeviceLocation = useCallback(async (): Promise<{
     ok: boolean;
     reason?: 'denied' | 'failed';
   }> => {
@@ -1409,7 +1409,7 @@ export function HomeScreen() {
           <Pressable
             onPress={() => {
               haptics.light();
-              void useDeviceLocation();
+              void requestDeviceLocation();
             }}
             accessibilityRole="button"
             accessibilityLabel={t('ob2_loc_device')}
@@ -1479,7 +1479,7 @@ export function HomeScreen() {
         onUpdate={updateSettings}
         onFinish={onboarding.complete}
         onPickLocation={selectLocation}
-        onUseDeviceLocation={useDeviceLocation}
+        onUseDeviceLocation={requestDeviceLocation}
         locationName={active?.name ?? null}
       />
 
@@ -1561,7 +1561,7 @@ export function HomeScreen() {
         }}
         onUseDeviceLocation={() => {
           setFavoritesOpen(false);
-          void useDeviceLocation();
+          void requestDeviceLocation();
         }}
         onOpenMap={() => {
           setFavoritesOpen(false);
