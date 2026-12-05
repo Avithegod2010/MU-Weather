@@ -871,7 +871,8 @@ export const el: Strings = {
   map_layer_clouds: 'Νέφη',
   map_layer_wind: 'Άνεμος',
   map_layer_pressure: 'Πίεση',
-  s_sec_interaction: 'Αλληλεπίδραση',
+  s_sec_interaction: 'Αλληλεπίδραση',  speech_no_voice: 'Δεν έχει εγκατασταθεί φωνή για αυτή τη γλώσσα. Προσθέστε μία στις ρυθμίσεις μετατροπής κειμένου σε ομιλία του Android.',
+
 
 
 

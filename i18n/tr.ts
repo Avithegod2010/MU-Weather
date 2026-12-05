@@ -1198,7 +1198,8 @@ export const tr: Strings = {
   map_layer_clouds: 'Bulut',
   map_layer_wind: 'Rüzgar',
   map_layer_pressure: 'Basınç',
-  s_sec_interaction: 'Etkileşim',
+  s_sec_interaction: 'Etkileşim',  speech_no_voice: 'Bu dil için yüklü bir ses yok. Android metin okuma ayarlarından bir ses ekleyin.',
+
 
 
 

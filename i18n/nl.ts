@@ -871,7 +871,8 @@ export const nl: Strings = {
   map_layer_clouds: 'Wolken',
   map_layer_wind: 'Wind',
   map_layer_pressure: 'Druk',
-  s_sec_interaction: 'Interactie',
+  s_sec_interaction: 'Interactie',  speech_no_voice: 'Er is geen stem voor deze taal geïnstalleerd. Voeg er een toe in de tekst-naar-spraakinstellingen van Android.',
+
 
 
 

@@ -1198,7 +1198,8 @@ export const pt: Strings = {
   map_layer_clouds: 'Nuvens',
   map_layer_wind: 'Vento',
   map_layer_pressure: 'Pressão',
-  s_sec_interaction: 'Interação',
+  s_sec_interaction: 'Interação',  speech_no_voice: 'Não há nenhuma voz instalada para este idioma. Adicione uma nas definições de texto para fala do Android.',
+
 
 
 

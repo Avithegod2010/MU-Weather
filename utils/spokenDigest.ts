@@ -125,6 +125,12 @@ export async function speakDigestFromSource(
         finishDigestSpeech();
         callbacks.onError?.();
       },
+      // No matching voice: end quietly. The notification action must not open
+      // an alert or read Russian with an unrelated voice.
+      onNoVoice: () => {
+        finishDigestSpeech();
+        callbacks.onError?.();
+      },
     });
   } catch {
     // Speech failures are swallowed — never crash on a notification action.

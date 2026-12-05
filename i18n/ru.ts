@@ -1177,7 +1177,8 @@ export const ru: Strings = {
   map_layer_clouds: 'Облака',
   map_layer_wind: 'Ветер',
   map_layer_pressure: 'Давление',
-  s_sec_interaction: 'Взаимодействие',
+  s_sec_interaction: 'Взаимодействие',  speech_no_voice: 'Для этого языка не установлен голос. Добавьте его в настройках синтеза речи Android.',
+
 
 
 

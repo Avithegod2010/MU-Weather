@@ -871,7 +871,8 @@ export const de: Strings = {
   map_layer_clouds: 'Wolken',
   map_layer_wind: 'Wind',
   map_layer_pressure: 'Druck',
-  s_sec_interaction: 'Bedienung',
+  s_sec_interaction: 'Bedienung',  speech_no_voice: 'Für diese Sprache ist keine Stimme installiert. Fügen Sie eine in den Android-Text-to-Speech-Einstellungen hinzu.',
+
 
 
 

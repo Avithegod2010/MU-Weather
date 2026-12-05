@@ -871,7 +871,8 @@ export const hi: Strings = {
   map_layer_clouds: 'बादल',
   map_layer_wind: 'हवा',
   map_layer_pressure: 'दबाव',
-  s_sec_interaction: 'इंटरैक्शन',
+  s_sec_interaction: 'इंटरैक्शन',  speech_no_voice: 'इस भाषा के लिए कोई आवाज़ इंस्टॉल नहीं है। Android की टेक्स्ट-टू-स्पीच सेटिंग्स में जोड़ें।',
+
 
 
 

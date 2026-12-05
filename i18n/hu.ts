@@ -871,7 +871,8 @@ export const hu: Strings = {
   map_layer_clouds: 'Felhők',
   map_layer_wind: 'Szél',
   map_layer_pressure: 'Nyomás',
-  s_sec_interaction: 'Interakció',
+  s_sec_interaction: 'Interakció',  speech_no_voice: 'Ehhez a nyelvhez nincs telepített hang. Adjon hozzá egyet az Android szövegfelolvasó beállításaiban.',
+
 
 
 

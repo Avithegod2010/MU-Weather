@@ -1198,7 +1198,8 @@ export const pl: Strings = {
   map_layer_clouds: 'Chmury',
   map_layer_wind: 'Wiatr',
   map_layer_pressure: 'Ciśnienie',
-  s_sec_interaction: 'Interakcja',
+  s_sec_interaction: 'Interakcja',  speech_no_voice: 'Dla tego języka nie zainstalowano głosu. Dodaj go w ustawieniach syntezy mowy Androida.',
+
 
 
 

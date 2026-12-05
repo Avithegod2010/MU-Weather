@@ -1177,7 +1177,8 @@ export const uk: Strings = {
   map_layer_clouds: 'Хмари',
   map_layer_wind: 'Вітер',
   map_layer_pressure: 'Тиск',
-  s_sec_interaction: 'Взаємодія',
+  s_sec_interaction: 'Взаємодія',  speech_no_voice: 'Для цієї мови не встановлено голос. Додайте його в налаштуваннях синтезу мовлення Android.',
+
 
 
 

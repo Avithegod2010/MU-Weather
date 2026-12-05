@@ -871,7 +871,8 @@ export const it: Strings = {
   map_layer_clouds: 'Nuvole',
   map_layer_wind: 'Vento',
   map_layer_pressure: 'Pressione',
-  s_sec_interaction: 'Interazione',
+  s_sec_interaction: 'Interazione',  speech_no_voice: 'Nessuna voce installata per questa lingua. Aggiungine una nelle impostazioni di sintesi vocale di Android.',
+
 
 
 

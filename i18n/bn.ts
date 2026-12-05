@@ -871,7 +871,8 @@ export const bn: Strings = {
   map_layer_clouds: 'মেঘ',
   map_layer_wind: 'বাতাস',
   map_layer_pressure: 'চাপ',
-  s_sec_interaction: 'ইন্টারঅ্যাকশন',
+  s_sec_interaction: 'ইন্টারঅ্যাকশন',  speech_no_voice: 'এই ভাষার জন্য কোনো ভয়েস ইনস্টল করা নেই। Android-এর টেক্সট-টু-স্পিচ সেটিংসে যোগ করুন।',
+
 
 
 

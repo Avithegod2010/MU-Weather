@@ -1,6 +1,6 @@
 import { t } from '../utils/i18n';
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   Extrapolation,
@@ -172,6 +172,12 @@ export function CurrentWeather({ theme, location, current, today, conditionLabel
       onDone: () => setSpeaking(false),
       onStopped: () => setSpeaking(false),
       onError: () => setSpeaking(false),
+      // Never read the forecast in an unrelated voice. If Android has voices
+      // but none for this language, say so once and stay silent.
+      onNoVoice: () => {
+        setSpeaking(false);
+        Alert.alert(t('speech_no_voice'));
+      },
     });
   };
 

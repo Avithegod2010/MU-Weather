@@ -1325,7 +1325,8 @@ export const en = {
   map_layer_clouds: 'Clouds',
   map_layer_wind: 'Wind',
   map_layer_pressure: 'Pressure',
-  s_sec_interaction: 'Interaction',
+  s_sec_interaction: 'Interaction',  speech_no_voice: 'No voice is installed for this language. Add one in Android text-to-speech settings.',
+
 
 
 

@@ -871,7 +871,8 @@ export const id: Strings = {
   map_layer_clouds: 'Awan',
   map_layer_wind: 'Angin',
   map_layer_pressure: 'Tekanan',
-  s_sec_interaction: 'Interaksi',
+  s_sec_interaction: 'Interaksi',  speech_no_voice: 'Tidak ada suara yang terpasang untuk bahasa ini. Tambahkan di pengaturan text-to-speech Android.',
+
 
 
 
