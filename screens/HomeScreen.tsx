@@ -36,7 +36,6 @@ import { haptics } from '../utils/haptics';
 import {
   ChevronDown,
   Search as SearchIcon,
-  Map as MapIcon,
   MapPin,
   Bell,
   Settings as SettingsIcon,
@@ -692,7 +691,9 @@ export function HomeScreen() {
     reason?: 'denied' | 'failed';
   }> => {
     try {
-      const current = await getCurrentLocation();
+      // Tag the source so the header and saved-places sheet can distinguish an
+      // automatic device fix from a city the person picked.
+      const current: GeoLocation = { ...(await getCurrentLocation()), source: 'device' };
       setActive(current);
       void saveLastLocation(current);
       setLocationError(null);
@@ -708,8 +709,9 @@ export function HomeScreen() {
 
   const selectLocation = useCallback((location: GeoLocation) => {
     haptics.medium();
-    setActive(location);
-    void saveLastLocation(location);
+    const saved: GeoLocation = { ...location, source: 'saved' };
+    setActive(saved);
+    void saveLastLocation(saved);
     setSearchOpen(false);
     setFavoritesOpen(false);
   }, []);
@@ -1024,24 +1026,6 @@ export function HomeScreen() {
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: insets.top + 8, paddingHorizontal: 16, zIndex: 20, elevation: 8 }}>
             <HeaderBackdrop color={theme.gradient[0]} />
-            <Surface theme={theme} style={styles.iconButton}>
-              <Pressable
-                onPress={() => {
-                  haptics.select();
-                  setMapOpen(true);
-                }}
-                // 38dp visual target with an 8dp slop: the visible chrome stays
-                // compact so the city name has room, while the touch area still
-                // clears the 48dp floor.
-                hitSlop={8}
-                style={({ pressed }) => [styles.iconButtonInner, pressed && { opacity: 0.6 }]}
-                accessibilityRole="button"
-                accessibilityLabel={t('a11y_open_map')}
-              >
-                <MapIcon size={20} color={theme.textPrimary} strokeWidth={2.2} />
-              </Pressable>
-            </Surface>
-
             <Surface theme={theme} style={styles.locationButton}>
               <Pressable
                 style={({ pressed }) => [styles.pillInner, pressed && { opacity: 0.7 }]}
@@ -1050,9 +1034,19 @@ export function HomeScreen() {
                   setFavoritesOpen(true);
                 }}
                 accessibilityRole="button"
-                accessibilityLabel={active.name}
+                // Distinguish an automatic device fix from a saved city for
+                // screen readers as well as visually (the icon differs).
+                accessibilityLabel={
+                  active.source === 'device'
+                    ? `${t('my_location')}: ${active.name}`
+                    : `${active.name}. ${t('fav_title')}`
+                }
               >
-                <MapPin size={15} color={theme.textSecondary} strokeWidth={2.4} />
+                {active.source === 'device' ? (
+                  <LocateFixed size={15} color={theme.textSecondary} strokeWidth={2.4} />
+                ) : (
+                  <MapPin size={15} color={theme.textSecondary} strokeWidth={2.4} />
+                )}
                 <Text style={[styles.locationButtonText, { color: theme.textPrimary }]} numberOfLines={1}>
                   {active.name}
                 </Text>
@@ -1560,6 +1554,18 @@ export function HomeScreen() {
         onCompare={() => {
           setFavoritesOpen(false);
           setCompareOpen(true);
+        }}
+        onAddCity={() => {
+          setFavoritesOpen(false);
+          setSearchOpen(true);
+        }}
+        onUseDeviceLocation={() => {
+          setFavoritesOpen(false);
+          void useDeviceLocation();
+        }}
+        onOpenMap={() => {
+          setFavoritesOpen(false);
+          setMapOpen(true);
         }}
       />
 
