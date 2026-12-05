@@ -27,6 +27,16 @@ Native Android surfaces, and a usability pass driven by owner-reported overlap, 
 - **Notification channels** are separated into alerts (HIGH), daily forecast (DEFAULT) and weather status (LOW).
 - **Compare metric units** no longer depend on a translated label; deleting a custom alert or a favourite asks first.
 
+### Feedback pass (2026-12-06)
+- **CI fixed without a shim.** `wmo.ts → theme/palettes.ts → theme/material3.ts → utils/materialYou.ts` pulled the guarded lazy `require` into the standalone NWS compile (TS2591). The Material 3 role vocabulary moved to a dependency-free `theme/material3Types.ts`, so the type graph no longer reaches Material You; the public import path is unchanged.
+- **Speech never uses an unrelated voice.** The Android engine falls back to the device default when the requested language is not installed. Available voices are now queried once, the matching language is selected explicitly, and when none matches the hero speaker shows a localized "no voice installed" message instead of reading Russian text with, say, a Chinese voice.
+- **Header and location flow.** A location now records whether it is an automatic device fix or a saved city; the header shows a locate icon vs a pin with a matching TalkBack label. The map moved from the crowded header into saved places, which also gained visible Add city / Use my location / Map actions. The header is a normal row above the feed.
+- **Settings is a full-height route** with a visible Back control instead of a 72% sheet with a grabber; the scroll area fills the panel, and the dashboard editor has its own group.
+- **Update flow split into Download then Install**, with Android's own confirmation; a cancelled install keeps the downloaded offer for a retry.
+- **Widgets honour units and the clock setting.** Every widget previously showed raw Celsius because the headless task restored language but not units. It now restores temperature/wind/precip/pressure units, time format and AQI scale, and the builders format through the shared helpers.
+- **Dashboard widget clock is two tap targets.** The weekday opens the system calendar, the hour opens the clock app, and the rest of the widget opens MU Weather; both fall back to the app when no handler exists. The weekday is localized and the clock honours 12/24-hour.
+- **Lint is clean at the error level** (10 errors → 0); the `useDeviceLocation` callback was renamed because its `use` prefix made ESLint treat it as a hook.
+
 ### Changed
 - Orientation is now `user`; the app supports landscape, tablets and foldables.
 - Predictive back remains **off**: React Native 0.86 does not deliver JS back events on API 33-35 with the flag enabled. Back is handled explicitly for every overlay.
