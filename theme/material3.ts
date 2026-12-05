@@ -26,20 +26,14 @@ import type { AppTheme } from './palettes';
 // Single import path for consumers: roles and their tokens come from one module.
 export { M3_SHAPE, M3_STATE_LAYER, M3_TYPE_SCALE } from './tokens';
 
-/** The complete role set. Also the test contract: no role may be omitted. */
-export const MATERIAL3_ROLES = [
-  'primary', 'onPrimary', 'primaryContainer', 'onPrimaryContainer',
-  'secondary', 'onSecondary', 'secondaryContainer', 'onSecondaryContainer',
-  'tertiary', 'tertiaryContainer', 'onTertiaryContainer',
-  'surface', 'surfaceContainer', 'surfaceContainerHigh', 'surfaceContainerLowest',
-  'onSurface', 'onSurfaceVariant', 'outline', 'outlineVariant',
-  'error', 'onError', 'errorContainer', 'onErrorContainer',
-  'inverseSurface', 'inverseOnSurface',
-] as const;
+// The role vocabulary lives in a dependency-free module so AppTheme can type
+// its optional `m3` field without pulling the reactive palette builder (and the
+// guarded Material You require) into every type graph. Re-exported here so the
+// public import path is unchanged.
+import { MATERIAL3_ROLES, type Material3Role, type Material3Roles } from './material3Types';
 
-export type Material3Role = (typeof MATERIAL3_ROLES)[number];
-/** Every role is an opaque #RRGGBB string - never rgba(), never a theme token name. */
-export type Material3Roles = Record<Material3Role, string>;
+export { MATERIAL3_ROLES };
+export type { Material3Role, Material3Roles };
 
 const NAVY = '#0D1631';
 const DARK_INK = '#1C2431';

@@ -81,7 +81,7 @@ export interface AppTheme {
    * Material 3 semantic roles. Optional so every existing theme object keeps
    * working unchanged; `withMaterial3` attaches them in the home theme memo.
    */
-  m3?: import('./material3').Material3Roles;
+  m3?: import('./material3Types').Material3Roles;
   /**
    * True when the resolved body ink is dark. Use this (not `isLight`) for
    * chart strokes, marker dots, rings and accent tints: `isLight` describes the
