@@ -33,6 +33,9 @@ import {
   setLanguage,
   type LanguageKey,
 } from '../utils/i18n';
+import { setUnits } from '../utils/format';
+import { setAqiScale } from '../utils/aqi';
+import type { AqiScale } from '../utils/aqi';
 import {
   WIDGET_WALLPALETTE_KEY,
   loadWidgetPreferences,
@@ -112,6 +115,31 @@ async function openTileDeepLink(tile: unknown): Promise<void> {
   await launchDeepLink(`muweather://tile/${tile}`);
 }
 
+/** Open the system clock app; fall back to MU Weather on devices without one. */
+async function openSystemClock(): Promise<void> {
+  try {
+    await IntentLauncher.startActivityAsync('android.intent.action.SHOW_ALARMS', {
+      flags: FLAG_ACTIVITY_NEW_TASK,
+    });
+  } catch {
+    await launchDeepLink('muweather://');
+  }
+}
+
+/** Open the system calendar at today; fall back to MU Weather if none handles it. */
+async function openSystemCalendar(): Promise<void> {
+  try {
+    await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
+      // The AOSP/Google Calendar "time" URI. A device with no calendar app
+      // simply throws and we fall back to the app.
+      data: `content://com.android.calendar/time/${Date.now()}`,
+      flags: FLAG_ACTIVITY_NEW_TASK,
+    });
+  } catch {
+    await launchDeepLink('muweather://');
+  }
+}
+
 // Guard against duplicate registration during Fast Refresh.
 const globalScope = globalThis as typeof globalThis & { __muWidgetTaskDefined?: boolean };
 
@@ -178,6 +206,13 @@ async function loadWidgetSettings(): Promise<WidgetSettings> {
       themeMode?: string;
       language?: string;
       languageFollowsSystem?: boolean;
+      tempUnit?: 'celsius' | 'fahrenheit';
+      windUnit?: 'kmh' | 'mph';
+      precipUnit?: 'mm' | 'inches';
+      pressureUnit?: 'hPa' | 'mmHg' | 'inHg';
+      timeFormat?: '12h' | '24h';
+      windBeaufort?: boolean;
+      aqiScale?: 'us' | 'european';
     };
     // Widgets draw in the app's language. This task runs in its own JS context,
     // so the language has to be restored from storage before anything renders.
@@ -185,6 +220,20 @@ async function loadWidgetSettings(): Promise<WidgetSettings> {
     const candidate = followed ?? parsed.language;
     if (candidate && LANGUAGES.some((option) => option.key === candidate)) {
       setLanguage(candidate as LanguageKey);
+    }
+    // Units and clock format live in the same settings blob. Restore them too:
+    // the widget builders now use formatTemp/formatPrecip/formatClockParts, and
+    // without this a Fahrenheit or 24-hour user would see metric 12-hour text.
+    setUnits({
+      ...(parsed.tempUnit ? { temp: parsed.tempUnit } : {}),
+      ...(parsed.windUnit ? { wind: parsed.windUnit } : {}),
+      ...(parsed.precipUnit ? { precip: parsed.precipUnit } : {}),
+      ...(parsed.pressureUnit ? { pressure: parsed.pressureUnit } : {}),
+      ...(parsed.timeFormat ? { time: parsed.timeFormat } : {}),
+      ...(typeof parsed.windBeaufort === 'boolean' ? { beaufort: parsed.windBeaufort } : {}),
+    });
+    if (parsed.aqiScale === 'us' || parsed.aqiScale === 'european') {
+      setAqiScale(parsed.aqiScale as AqiScale);
     }
     const themeMode =
       parsed.themeMode === 'light' || parsed.themeMode === 'dark' ? parsed.themeMode : 'system';
@@ -471,6 +520,14 @@ if (!globalScope.__muWidgetTaskDefined) {
       }
       if (clickAction === 'openHour') {
         void openHourDeepLink(clickActionData?.time);
+        return;
+      }
+      if (clickAction === 'openClock') {
+        void openSystemClock();
+        return;
+      }
+      if (clickAction === 'openCalendar') {
+        void openSystemCalendar();
         return;
       }
       // Tappable rows (the rain chip, the AQI chip) open their deep-dive.

@@ -14,6 +14,7 @@ import { describeWmo } from '../utils/wmo';
 import { describeFreshness, widgetUpdatedLabel } from '../utils/widgetFreshness';
 import { DEFAULT_WIDGET_PREFERENCES, type WidgetPreferences } from '../utils/widgetPreferences';
 import type { WidgetPalette } from '../utils/widgetPalette';
+import { formatPrecip, formatTemp } from '../utils/format';
 
 
 interface WeatherWidgetProps {
@@ -167,13 +168,13 @@ export function renderWeatherWidgetFromBundle(
       isLight={isLight}
       prefs={prefs}
       palette={palette}
-      temperature={`${Math.round(bundle.current.temperature)}°`}
+      temperature={formatTemp(bundle.current.temperature)}
       conditionLabel={label}
-      maxTemp={`${Math.round(today ? today.tMax : bundle.current.temperature)}°`}
-      minTemp={`${Math.round(today ? today.tMin : bundle.current.temperature)}°`}
+      maxTemp={formatTemp(today ? today.tMax : bundle.current.temperature)}
+      minTemp={formatTemp(today ? today.tMin : bundle.current.temperature)}
       rainChance={today ? `${Math.round(today.precipProbabilityMax)}%` : '--'}
       precipitation={
-        today && today.precipSum >= 0.1 ? `≈${today.precipSum.toFixed(1)} mm` : ''
+        today && today.precipSum >= 0.1 ? `≈${formatPrecip(today.precipSum)}` : ''
       }
       updatedLabel={widgetUpdatedLabel(bundle.fetchedAt)}
     />

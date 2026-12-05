@@ -14,6 +14,7 @@ import { describeWmo } from '../utils/wmo';
 import { describeFreshness, widgetUpdatedLabel } from '../utils/widgetFreshness';
 import { DEFAULT_WIDGET_PREFERENCES, type WidgetPreferences } from '../utils/widgetPreferences';
 import type { WidgetPalette } from '../utils/widgetPalette';
+import { formatPrecip, formatTemp } from '../utils/format';
 
 
 interface WeatherWidgetLargeProps {
@@ -209,12 +210,12 @@ export function renderWeatherWidgetLargeFromBundle(
     time: hour.time,
     // hour.time is ISO "YYYY-MM-DDTHH:mm" - the HH part is enough for a strip label.
     label: `${hour.time.slice(11, 13)}h`,
-    temp: `${Math.round(hour.temperature)}°`,
+    temp: formatTemp(hour.temperature),
     rain: `${Math.round(hour.precipProbability)}%`,
   }));
   const { stale } = describeFreshness(bundle.fetchedAt);
   const extra: string[] = [];
-  if (prefs.metrics.includes('feels')) extra.push(`Feels ${Math.round(bundle.current.apparentTemperature)}°`);
+  if (prefs.metrics.includes('feels')) extra.push(`Feels ${formatTemp(bundle.current.apparentTemperature)}`);
   if (prefs.metrics.includes('wind')) extra.push(`Wind ${Math.round(bundle.current.windSpeed)} km/h`);
   if (prefs.metrics.includes('uv')) {
     const uv = bundle.hourly[0]?.uvIndex;
@@ -230,13 +231,13 @@ export function renderWeatherWidgetLargeFromBundle(
       prefs={prefs}
       palette={palette}
       metricsLine={extra.join('  ·  ')}
-      temperature={`${Math.round(bundle.current.temperature)}°`}
+      temperature={formatTemp(bundle.current.temperature)}
       conditionLabel={label}
-      maxTemp={`${Math.round(today ? today.tMax : bundle.current.temperature)}°`}
-      minTemp={`${Math.round(today ? today.tMin : bundle.current.temperature)}°`}
+      maxTemp={formatTemp(today ? today.tMax : bundle.current.temperature)}
+      minTemp={formatTemp(today ? today.tMin : bundle.current.temperature)}
       rainChance={today ? `${Math.round(today.precipProbabilityMax)}%` : '--'}
       precipitation={
-        today && today.precipSum >= 0.1 ? `≈${today.precipSum.toFixed(1)} mm` : ''
+        today && today.precipSum >= 0.1 ? `≈${formatPrecip(today.precipSum)}` : ''
       }
       updatedLabel={widgetUpdatedLabel(bundle.fetchedAt)}
       hours={hours}

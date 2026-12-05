@@ -17,6 +17,7 @@ import { describeFreshness, widgetUpdatedLabel } from '../utils/widgetFreshness'
 import { DEFAULT_WIDGET_PREFERENCES, type WidgetPreferences } from '../utils/widgetPreferences';
 import type { WidgetPalette } from '../utils/widgetPalette';
 import type { CitySnapshot } from '../utils/citySnapshots';
+import { formatPrecip, formatTemp } from '../utils/format';
 
 
 interface WeatherWidgetCityProps {
@@ -272,7 +273,7 @@ export function renderCityWidgetFromSnapshot(
   const hours = snapshot.hours.slice(0, hourCount).map((hour) => ({
     time: hour.time,
     label: `${hour.time.slice(11, 13)}h`,
-    temp: `${Math.round(hour.temperature)}°`,
+    temp: formatTemp(hour.temperature),
     rain: `${Math.round(hour.precipProbability)}%`,
   }));
   return (
@@ -286,12 +287,12 @@ export function renderCityWidgetFromSnapshot(
       prefs={prefs}
       palette={palette}
       cityName={snapshot.cityName}
-      temperature={`${Math.round(snapshot.temperature)}°`}
+      temperature={formatTemp(snapshot.temperature)}
       conditionLabel={label}
-      maxTemp={`${Math.round(snapshot.tMax)}°`}
-      minTemp={`${Math.round(snapshot.tMin)}°`}
+      maxTemp={formatTemp(snapshot.tMax)}
+      minTemp={formatTemp(snapshot.tMin)}
       rainChance={`${Math.round(snapshot.precipProbabilityMax)}%`}
-      precipitation={snapshot.precipSum >= 0.1 ? `≈${snapshot.precipSum.toFixed(1)} mm` : ''}
+      precipitation={snapshot.precipSum >= 0.1 ? `≈${formatPrecip(snapshot.precipSum)}` : ''}
       updatedLabel={widgetUpdatedLabel(snapshot.fetchedAt)}
       hours={hours}
       aqiLabel={snapshot.usAqi === null ? '' : `AQI ${Math.round(snapshot.usAqi)}`}

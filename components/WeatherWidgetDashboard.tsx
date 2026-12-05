@@ -1,5 +1,5 @@
 import React from 'react';
-import { t } from '../utils/i18n';
+import { t, tDay } from '../utils/i18n';
 import {
   WIDGET_CORNER_RADIUS,
   widgetGradient,
@@ -16,10 +16,21 @@ import { usAqiBand } from '../utils/aqi';
 import { describeFreshness, widgetUpdatedLabel } from '../utils/widgetFreshness';
 import { DEFAULT_WIDGET_PREFERENCES, type WidgetPreferences } from '../utils/widgetPreferences';
 import type { WidgetPalette } from '../utils/widgetPalette';
+import { formatClockParts, formatPrecip, formatTemp } from '../utils/format';
 
 
-/** Short weekday names, hardcoded English like the rest of the widget chrome. */
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/* Weekday labels come from the app catalog (tDay), not a hardcoded list. */
+
+/**
+ * Split "Tue 14:00" (or "Вт 14:00", "mar. 14:00") into date and time so the two
+ * halves can open the calendar and the clock respectively. A single token (e.g.
+ * the "--" placeholder) stays in the time slot.
+ */
+function splitClock(label: string): [string, string] {
+  const parts = label.trim().split(/\s+/);
+  if (parts.length < 2) return ['', label];
+  return [parts[0], parts.slice(1).join(' ')];
+}
 
 interface DashboardHour {
   time: string;
@@ -80,11 +91,11 @@ interface WeatherWidgetDashboardProps {
  * cells open the app; hourly cells send an `openHour` click with the hour's ISO
  * time so the task handler can focus that hour.
  *
- * CHROME IS HARDCODED ENGLISH on purpose - widget components in this repo never
- * use the i18n store, because a widget is redrawn in a headless background JS
- * context where the stored language may never have been hydrated. The one
- * exception is the AQI *band colour*, which is a palette constant rather than
- * prose, so it is safe to reuse from utils/aqi.
+ * Most chrome stays hardcoded English: a widget redraws in a headless context
+ * where the stored language may not be hydrated. The task now restores the
+ * stored language and units before rendering, so the weekday label (tDay) and
+ * the clock (formatClockParts) follow the app language and 12/24-hour setting.
+ * The AQI band colour is a palette constant, safe to reuse from utils/aqi.
  */
 export function WeatherWidgetDashboard({
   cityName,
@@ -112,6 +123,9 @@ export function WeatherWidgetDashboard({
 }: WeatherWidgetDashboardProps) {
   const C = palette ?? (themeKey ? widgetPaletteForTheme(themeKey, isLight ?? true) : widgetPaletteFor(sky));
   const metrics = prefs.metrics;
+  // Date and time are separate tap targets: the weekday opens the calendar, the
+  // hour opens the clock.
+  const [clockDate, clockTime] = splitClock(clockLabel);
   const emptyMessage =
     emptyReason === 'offline'
       ? t('offline_banner_offline')
@@ -190,10 +204,23 @@ export function WeatherWidgetDashboard({
               <TextWidget text={conditionLabel} style={{ fontSize: 11, color: C.subtle, marginTop: 1 }} />
             </FlexWidget>
             <FlexWidget style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
-              <TextWidget
-                text={clockLabel}
-                style={{ fontSize: 15, fontWeight: 'bold', color: C.text }}
-              />
+              {clockDate ? (
+                <FlexWidget
+                  clickAction="openCalendar"
+                  accessibilityLabel={`Open calendar: ${clockDate}`}
+                >
+                  <TextWidget text={clockDate} style={{ fontSize: 12, color: C.subtle }} />
+                </FlexWidget>
+              ) : null}
+              <FlexWidget
+                clickAction="openClock"
+                accessibilityLabel={`Open clock: ${clockTime}`}
+              >
+                <TextWidget
+                  text={clockTime}
+                  style={{ fontSize: 15, fontWeight: 'bold', color: C.text }}
+                />
+              </FlexWidget>
               {metrics.includes('highlow') ? (
                 <>
                   <TextWidget text={`H ${maxTemp}`} style={{ fontSize: 11, color: C.text, marginTop: 3 }} />
@@ -299,10 +326,12 @@ function localWeekdayHour(iso: string): { weekday: string; hour: string } | null
   const date = new Date(iso.length === 16 ? `${iso}:00Z` : `${iso}Z`);
   if (Number.isNaN(date.getTime())) return null;
   return {
-    weekday: WEEKDAYS[date.getUTCDay()] ?? '--',
-    // Zero-pad so a single-digit hour keeps the same width as a two-digit one
-    // and the strip cells stay visually aligned.
-    hour: `${String(date.getUTCHours()).padStart(2, '0')}:00`,
+    // The task restores the stored app language before rendering, so tDay is
+    // safe here; English remains the fallback when no language was stored.
+    weekday: tDay(date.getUTCDay()),
+    // formatClockParts honours the user's 12/24-hour setting (restored by the
+    // task alongside the units).
+    hour: formatClockParts(date.getUTCHours(), 0),
   };
 }
 
@@ -311,7 +340,7 @@ function localDayLabel(date: string): string {
   if (typeof date !== 'string' || date.length < 10) return '--';
   const parsed = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime())) return '--';
-  return WEEKDAYS[parsed.getUTCDay()] ?? '--';
+  return tDay(parsed.getUTCDay());
 }
 
 /** Headless-context convenience: builds the dashboard from a cached bundle. */
@@ -335,17 +364,17 @@ export function renderWeatherWidgetDashboardFromBundle(
   const hours: DashboardHour[] = bundle.hourly.slice(0, long ? 8 : 6).map((hour) => ({
     time: hour.time,
     label: `${hour.time.slice(11, 13)}h`,
-    temp: `${Math.round(hour.temperature)}°`,
+    temp: formatTemp(hour.temperature),
     rain: `${Math.round(hour.precipProbability)}%`,
   }));
   const days: DashboardDay[] = bundle.daily.slice(0, long ? 7 : 5).map((day: DayPoint) => ({
     date: day.date,
     label: localDayLabel(day.date),
-    high: `${Math.round(day.tMax)}°`,
-    low: `${Math.round(day.tMin)}°`,
+    high: formatTemp(day.tMax),
+    low: formatTemp(day.tMin),
   }));
   const extra: string[] = [];
-  if (prefs.metrics.includes('feels')) extra.push(`Feels ${Math.round(bundle.current.apparentTemperature)}°`);
+  if (prefs.metrics.includes('feels')) extra.push(`Feels ${formatTemp(bundle.current.apparentTemperature)}`);
   if (prefs.metrics.includes('wind')) extra.push(`Wind ${Math.round(bundle.current.windSpeed)} km/h`);
   if (prefs.metrics.includes('uv')) {
     const uv = bundle.hourly[0]?.uvIndex;
@@ -362,12 +391,12 @@ export function renderWeatherWidgetDashboardFromBundle(
       palette={palette}
       metricsLine={extra.join('  ·  ')}
       cityName={bundle.location.name}
-      temperature={`${Math.round(bundle.current.temperature)}°`}
+      temperature={formatTemp(bundle.current.temperature)}
       conditionLabel={label}
-      maxTemp={`${Math.round(today ? today.tMax : bundle.current.temperature)}°`}
-      minTemp={`${Math.round(today ? today.tMin : bundle.current.temperature)}°`}
+      maxTemp={formatTemp(today ? today.tMax : bundle.current.temperature)}
+      minTemp={formatTemp(today ? today.tMin : bundle.current.temperature)}
       rainChance={today ? `${Math.round(today.precipProbabilityMax)}%` : '--'}
-      precipitation={today && today.precipSum >= 0.1 ? `≈${today.precipSum.toFixed(1)} mm` : ''}
+      precipitation={today && today.precipSum >= 0.1 ? `≈${formatPrecip(today.precipSum)}` : ''}
       updatedLabel={widgetUpdatedLabel(bundle.fetchedAt)}
       clockLabel={clock ? `${clock.weekday} ${clock.hour}` : '--'}
       hours={hours}
