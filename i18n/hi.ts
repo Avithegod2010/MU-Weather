@@ -792,7 +792,7 @@ export const hi: Strings = {
   update_check: 'अपडेट जाँचें',
   update_check_sub: 'स्थापित संस्करण {v}',
   update_available: 'संस्करण {v} उपलब्ध है',
-  update_available_sub: 'डाउनलोड और इंस्टॉल करने के लिए टैप करें',
+  update_available_sub: 'डाउनलोड करने के लिए टैप करें',
   update_checking: 'अपडेट जाँचे जा रहे हैं...',
   update_current: 'आपके पास नवीनतम संस्करण है',
   update_current_sub: 'जाँचा गया {time}',
@@ -871,7 +871,9 @@ export const hi: Strings = {
   map_layer_clouds: 'बादल',
   map_layer_wind: 'हवा',
   map_layer_pressure: 'दबाव',
-  s_sec_interaction: 'इंटरैक्शन',  speech_no_voice: 'इस भाषा के लिए कोई आवाज़ इंस्टॉल नहीं है। Android की टेक्स्ट-टू-स्पीच सेटिंग्स में जोड़ें।',
+  s_sec_interaction: 'इंटरैक्शन',  speech_no_voice: 'इस भाषा के लिए कोई आवाज़ इंस्टॉल नहीं है। Android की टेक्स्ट-टू-स्पीच सेटिंग्स में जोड़ें।',  update_ready: 'संस्करण {v} इंस्टॉल के लिए तैयार है',
+  update_ready_sub: 'Android इंस्टॉलर खोलने के लिए टैप करें',
+
 
 
 

@@ -792,7 +792,7 @@ export const hu: Strings = {
   update_check: 'Frissítések keresése',
   update_check_sub: 'Telepített verzió: {v}',
   update_available: 'Az {v} verzió elérhető',
-  update_available_sub: 'Koppintson a letöltéshez és telepítéshez',
+  update_available_sub: 'Koppintson a letöltéshez',
   update_checking: 'Frissítések keresése...',
   update_current: 'A legújabb verziót használja',
   update_current_sub: 'Ellenőrizve: {time}',
@@ -871,7 +871,9 @@ export const hu: Strings = {
   map_layer_clouds: 'Felhők',
   map_layer_wind: 'Szél',
   map_layer_pressure: 'Nyomás',
-  s_sec_interaction: 'Interakció',  speech_no_voice: 'Ehhez a nyelvhez nincs telepített hang. Adjon hozzá egyet az Android szövegfelolvasó beállításaiban.',
+  s_sec_interaction: 'Interakció',  speech_no_voice: 'Ehhez a nyelvhez nincs telepített hang. Adjon hozzá egyet az Android szövegfelolvasó beállításaiban.',  update_ready: 'A(z) {v} verzió telepítésre kész',
+  update_ready_sub: 'Koppintson az Android telepítő megnyitásához',
+
 
 
 

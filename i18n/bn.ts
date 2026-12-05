@@ -792,7 +792,7 @@ export const bn: Strings = {
   update_check: 'আপডেট পরীক্ষা করুন',
   update_check_sub: 'ইনস্টল করা সংস্করণ {v}',
   update_available: 'সংস্করণ {v} পাওয়া যাচ্ছে',
-  update_available_sub: 'ডাউনলোড ও ইনস্টল করতে ট্যাপ করুন',
+  update_available_sub: 'ডাউনলোড করতে ট্যাপ করুন',
   update_checking: 'আপডেট পরীক্ষা করা হচ্ছে...',
   update_current: 'আপনার কাছে সর্বশেষ সংস্করণ আছে',
   update_current_sub: 'পরীক্ষা করা হয়েছে {time}',
@@ -871,7 +871,9 @@ export const bn: Strings = {
   map_layer_clouds: 'মেঘ',
   map_layer_wind: 'বাতাস',
   map_layer_pressure: 'চাপ',
-  s_sec_interaction: 'ইন্টারঅ্যাকশন',  speech_no_voice: 'এই ভাষার জন্য কোনো ভয়েস ইনস্টল করা নেই। Android-এর টেক্সট-টু-স্পিচ সেটিংসে যোগ করুন।',
+  s_sec_interaction: 'ইন্টারঅ্যাকশন',  speech_no_voice: 'এই ভাষার জন্য কোনো ভয়েস ইনস্টল করা নেই। Android-এর টেক্সট-টু-স্পিচ সেটিংসে যোগ করুন।',  update_ready: 'সংস্করণ {v} ইনস্টল করার জন্য প্রস্তুত',
+  update_ready_sub: 'Android ইনস্টলার খুলতে ট্যাপ করুন',
+
 
 
 

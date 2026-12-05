@@ -1098,7 +1098,7 @@ export const ru: Strings = {
   update_check: 'Проверить обновления',
   update_check_sub: 'Установленная версия {v}',
   update_available: 'Доступна версия {v}',
-  update_available_sub: 'Нажмите, чтобы скачать и установить',
+  update_available_sub: 'Нажмите, чтобы скачать',
   update_checking: 'Проверяем обновления…',
   update_current: 'У вас последняя версия',
   update_current_sub: 'Проверено в {time}',
@@ -1177,7 +1177,9 @@ export const ru: Strings = {
   map_layer_clouds: 'Облака',
   map_layer_wind: 'Ветер',
   map_layer_pressure: 'Давление',
-  s_sec_interaction: 'Взаимодействие',  speech_no_voice: 'Для этого языка не установлен голос. Добавьте его в настройках синтеза речи Android.',
+  s_sec_interaction: 'Взаимодействие',  speech_no_voice: 'Для этого языка не установлен голос. Добавьте его в настройках синтеза речи Android.',  update_ready: 'Версия {v} готова к установке',
+  update_ready_sub: 'Нажмите, чтобы открыть установщик Android',
+
 
 
 

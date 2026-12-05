@@ -672,6 +672,13 @@ export function SettingsSheet({
           title: t('update_available').replace('{v}', status.info.version),
           subtitle: t('update_available_sub'),
           busy: false,
+          onPress: () => void update?.download(),
+        };
+      case 'downloaded':
+        return {
+          title: t('update_ready').replace('{v}', status.info.version),
+          subtitle: t('update_ready_sub'),
+          busy: false,
           onPress: () => void update?.install(),
         };
       case 'current':

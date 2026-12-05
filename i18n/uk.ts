@@ -1098,7 +1098,7 @@ export const uk: Strings = {
   update_check: 'Перевірити оновлення',
   update_check_sub: 'Встановлена версія {v}',
   update_available: 'Доступна версія {v}',
-  update_available_sub: 'Натисніть, щоб завантажити й установити',
+  update_available_sub: 'Торкніться, щоб завантажити',
   update_checking: 'Перевіряємо оновлення…',
   update_current: 'У вас остання версія',
   update_current_sub: 'Перевірено о {time}',
@@ -1177,7 +1177,9 @@ export const uk: Strings = {
   map_layer_clouds: 'Хмари',
   map_layer_wind: 'Вітер',
   map_layer_pressure: 'Тиск',
-  s_sec_interaction: 'Взаємодія',  speech_no_voice: 'Для цієї мови не встановлено голос. Додайте його в налаштуваннях синтезу мовлення Android.',
+  s_sec_interaction: 'Взаємодія',  speech_no_voice: 'Для цієї мови не встановлено голос. Додайте його в налаштуваннях синтезу мовлення Android.',  update_ready: 'Версія {v} готова до встановлення',
+  update_ready_sub: 'Торкніться, щоб відкрити інсталятор Android',
+
 
 
 

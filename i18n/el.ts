@@ -792,7 +792,7 @@ export const el: Strings = {
   update_check: 'Έλεγχος για ενημερώσεις',
   update_check_sub: 'Εγκατεστημένη έκδοση {v}',
   update_available: 'Η έκδοση {v} είναι διαθέσιμη',
-  update_available_sub: 'Πατήστε για λήψη και εγκατάσταση',
+  update_available_sub: 'Πατήστε για λήψη',
   update_checking: 'Έλεγχος για ενημερώσεις...',
   update_current: 'Έχετε την τελευταία έκδοση',
   update_current_sub: 'Ελεγμένο {time}',
@@ -871,7 +871,9 @@ export const el: Strings = {
   map_layer_clouds: 'Νέφη',
   map_layer_wind: 'Άνεμος',
   map_layer_pressure: 'Πίεση',
-  s_sec_interaction: 'Αλληλεπίδραση',  speech_no_voice: 'Δεν έχει εγκατασταθεί φωνή για αυτή τη γλώσσα. Προσθέστε μία στις ρυθμίσεις μετατροπής κειμένου σε ομιλία του Android.',
+  s_sec_interaction: 'Αλληλεπίδραση',  speech_no_voice: 'Δεν έχει εγκατασταθεί φωνή για αυτή τη γλώσσα. Προσθέστε μία στις ρυθμίσεις μετατροπής κειμένου σε ομιλία του Android.',  update_ready: 'Η έκδοση {v} είναι έτοιμη για εγκατάσταση',
+  update_ready_sub: 'Πατήστε για άνοιγμα του προγράμματος εγκατάστασης Android',
+
 
 
 

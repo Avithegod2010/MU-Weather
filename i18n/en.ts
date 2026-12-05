@@ -1246,7 +1246,7 @@ export const en = {
   update_check: 'Check for updates',
   update_check_sub: 'Installed version {v}',
   update_available: 'Version {v} is available',
-  update_available_sub: 'Tap to download and install',
+  update_available_sub: 'Tap to download',
   update_checking: 'Checking for updates...',
   update_current: 'You are on the latest version',
   update_current_sub: 'Checked {time}',
@@ -1325,7 +1325,9 @@ export const en = {
   map_layer_clouds: 'Clouds',
   map_layer_wind: 'Wind',
   map_layer_pressure: 'Pressure',
-  s_sec_interaction: 'Interaction',  speech_no_voice: 'No voice is installed for this language. Add one in Android text-to-speech settings.',
+  s_sec_interaction: 'Interaction',  speech_no_voice: 'No voice is installed for this language. Add one in Android text-to-speech settings.',  update_ready: 'Version {v} is ready to install',
+  update_ready_sub: 'Tap to open the Android installer',
+
 
 
 

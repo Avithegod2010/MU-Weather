@@ -792,7 +792,7 @@ export const nl: Strings = {
   update_check: 'Controleren op updates',
   update_check_sub: 'Geïnstalleerde versie {v}',
   update_available: 'Versie {v} is beschikbaar',
-  update_available_sub: 'Tik om te downloaden en te installeren',
+  update_available_sub: 'Tik om te downloaden',
   update_checking: 'Controleren op updates...',
   update_current: 'Je hebt de nieuwste versie',
   update_current_sub: 'Gecontroleerd: {time}',
@@ -871,7 +871,9 @@ export const nl: Strings = {
   map_layer_clouds: 'Wolken',
   map_layer_wind: 'Wind',
   map_layer_pressure: 'Druk',
-  s_sec_interaction: 'Interactie',  speech_no_voice: 'Er is geen stem voor deze taal geïnstalleerd. Voeg er een toe in de tekst-naar-spraakinstellingen van Android.',
+  s_sec_interaction: 'Interactie',  speech_no_voice: 'Er is geen stem voor deze taal geïnstalleerd. Voeg er een toe in de tekst-naar-spraakinstellingen van Android.',  update_ready: 'Versie {v} is klaar om te installeren',
+  update_ready_sub: 'Tik om het Android-installatieprogramma te openen',
+
 
 
 

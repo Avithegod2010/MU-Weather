@@ -1119,7 +1119,7 @@ export const pt: Strings = {
   update_check: 'Procurar atualizações',
   update_check_sub: 'Versão instalada {v}',
   update_available: 'A versão {v} está disponível',
-  update_available_sub: 'Toque para descarregar e instalar',
+  update_available_sub: 'Toque para transferir',
   update_checking: 'A procurar atualizações...',
   update_current: 'Tem a versão mais recente',
   update_current_sub: 'Verificado: {time}',
@@ -1198,7 +1198,9 @@ export const pt: Strings = {
   map_layer_clouds: 'Nuvens',
   map_layer_wind: 'Vento',
   map_layer_pressure: 'Pressão',
-  s_sec_interaction: 'Interação',  speech_no_voice: 'Não há nenhuma voz instalada para este idioma. Adicione uma nas definições de texto para fala do Android.',
+  s_sec_interaction: 'Interação',  speech_no_voice: 'Não há nenhuma voz instalada para este idioma. Adicione uma nas definições de texto para fala do Android.',  update_ready: 'A versão {v} está pronta para instalar',
+  update_ready_sub: 'Toque para abrir o instalador do Android',
+
 
 
 

@@ -792,7 +792,7 @@ export const it: Strings = {
   update_check: 'Controlla gli aggiornamenti',
   update_check_sub: 'Versione installata {v}',
   update_available: 'La versione {v} è disponibile',
-  update_available_sub: 'Tocca per scaricare e installare',
+  update_available_sub: 'Tocca per scaricare',
   update_checking: 'Ricerca degli aggiornamenti...',
   update_current: 'Hai la versione più recente',
   update_current_sub: 'Controllato: {time}',
@@ -871,7 +871,9 @@ export const it: Strings = {
   map_layer_clouds: 'Nuvole',
   map_layer_wind: 'Vento',
   map_layer_pressure: 'Pressione',
-  s_sec_interaction: 'Interazione',  speech_no_voice: 'Nessuna voce installata per questa lingua. Aggiungine una nelle impostazioni di sintesi vocale di Android.',
+  s_sec_interaction: 'Interazione',  speech_no_voice: 'Nessuna voce installata per questa lingua. Aggiungine una nelle impostazioni di sintesi vocale di Android.',  update_ready: 'La versione {v} è pronta per l’installazione',
+  update_ready_sub: 'Tocca per aprire il programma di installazione Android',
+
 
 
 

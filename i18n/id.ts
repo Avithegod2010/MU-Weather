@@ -792,7 +792,7 @@ export const id: Strings = {
   update_check: 'Periksa pembaruan',
   update_check_sub: 'Versi terpasang {v}',
   update_available: 'Versi {v} tersedia',
-  update_available_sub: 'Ketuk untuk mengunduh dan memasang',
+  update_available_sub: 'Ketuk untuk mengunduh',
   update_checking: 'Memeriksa pembaruan...',
   update_current: 'Anda menggunakan versi terbaru',
   update_current_sub: 'Diperiksa {time}',
@@ -871,7 +871,9 @@ export const id: Strings = {
   map_layer_clouds: 'Awan',
   map_layer_wind: 'Angin',
   map_layer_pressure: 'Tekanan',
-  s_sec_interaction: 'Interaksi',  speech_no_voice: 'Tidak ada suara yang terpasang untuk bahasa ini. Tambahkan di pengaturan text-to-speech Android.',
+  s_sec_interaction: 'Interaksi',  speech_no_voice: 'Tidak ada suara yang terpasang untuk bahasa ini. Tambahkan di pengaturan text-to-speech Android.',  update_ready: 'Versi {v} siap dipasang',
+  update_ready_sub: 'Ketuk untuk membuka penginstal Android',
+
 
 
 

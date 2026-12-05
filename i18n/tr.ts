@@ -1119,7 +1119,7 @@ export const tr: Strings = {
   update_check: 'Güncellemeleri kontrol et',
   update_check_sub: 'Yüklü sürüm {v}',
   update_available: '{v} sürümü mevcut',
-  update_available_sub: 'İndirip yüklemek için dokunun',
+  update_available_sub: 'İndirmek için dokunun',
   update_checking: 'Güncellemeler kontrol ediliyor...',
   update_current: 'En güncel sürümü kullanıyorsunuz',
   update_current_sub: 'Kontrol edildi {time}',
@@ -1198,7 +1198,9 @@ export const tr: Strings = {
   map_layer_clouds: 'Bulut',
   map_layer_wind: 'Rüzgar',
   map_layer_pressure: 'Basınç',
-  s_sec_interaction: 'Etkileşim',  speech_no_voice: 'Bu dil için yüklü bir ses yok. Android metin okuma ayarlarından bir ses ekleyin.',
+  s_sec_interaction: 'Etkileşim',  speech_no_voice: 'Bu dil için yüklü bir ses yok. Android metin okuma ayarlarından bir ses ekleyin.',  update_ready: 'Sürüm {v} yüklemeye hazır',
+  update_ready_sub: 'Android yükleyiciyi açmak için dokunun',
+
 
 
 
