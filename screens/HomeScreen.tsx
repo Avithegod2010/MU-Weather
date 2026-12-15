@@ -179,7 +179,13 @@ function forecastLocalIso(epoch: number, utcOffsetSeconds: number): string {
   return new Date(epoch + utcOffsetSeconds * 1000).toISOString().slice(0, 16);
 }
 
-export function HomeScreen() {
+export interface HomeScreenProps {
+  /** Called once, when there is real content on screen. The launch screen waits
+   *  for this so it can hand over to the feed instead of to a spinner. */
+  onReady?: () => void;
+}
+
+export function HomeScreen({ onReady }: HomeScreenProps = {}) {
   const insets = useSafeAreaInsets();
   const [planningNow, setPlanningNow] = useState(() => Date.now());
   useEffect(() => {
@@ -238,6 +244,16 @@ export function HomeScreen() {
   // Owned here rather than in the settings sheet so the launch check can run
   // even if the person never opens settings.
   const appUpdate = useAppUpdate(settings.autoUpdateCheck);
+  // Hand-over to the launch screen: only when the feed (or the empty state) is
+  // actually rendered, so the splash never gives way to a spinner.
+  const readyReported = useRef(false);
+  useEffect(() => {
+    if (readyReported.current || !onReady) return;
+    if (!bootstrapped) return;
+    if (weather.status === 'loading' && !weather.data && !weather.errorMessage) return;
+    readyReported.current = true;
+    onReady();
+  }, [bootstrapped, weather.status, weather.data, weather.errorMessage, onReady]);
   const weatherThemeResult = useWeatherTheme(weather.data, settings.themeMode, settings.styleMode);
   // Resolve once per session; null (Expo Go etc.) makes the theme fall back to
   // the static Material You gradient. Module-level memoized singleton.
@@ -1018,6 +1034,7 @@ export function HomeScreen() {
         condition={condition}
         isDay={weatherThemeResult.isDay}
         animated={settings.skyMotion}
+        wind={weather.data?.current.windSpeed ?? 0}
       />
       <StatusBar style={theme.isLight ? 'dark' : 'light'} />
 
@@ -1025,7 +1042,7 @@ export function HomeScreen() {
         <ScrollYProvider value={scrollY}>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: insets.top + 8, paddingHorizontal: 16, zIndex: 20, elevation: 8 }}>
-            <HeaderBackdrop color={theme.gradient[0]} />
+            <HeaderBackdrop color={theme.gradient[0]} topInset={insets.top} />
             <Surface theme={theme} style={styles.locationButton}>
               <Pressable
                 style={({ pressed }) => [styles.pillInner, pressed && { opacity: 0.7 }]}

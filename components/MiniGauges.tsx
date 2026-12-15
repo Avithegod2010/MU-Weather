@@ -15,9 +15,7 @@ export function MoonPhaseVisual({ fraction, waxing, size = 84 }: MoonPhaseVisual
   const clamped = Math.min(1, Math.max(0, fraction));
   const offset = (1 - clamped) * size * (waxing ? -1 : 1);
   const disc = useMemo(() => {
-    const path = Skia.Path.Make();
-    path.addCircle(r, r, r - 1);
-    return path;
+    return Skia.PathBuilder.Make().addCircle(r, r, r - 1).detach();
   }, [r]);
   return (
     <Canvas
@@ -59,9 +57,7 @@ export function RainGauge({
   const clamped = Math.min(1, Math.max(0.04, fraction));
   const waterY = size - clamped * size;
   const tank = useMemo(() => {
-    const path = Skia.Path.Make();
-    path.addCircle(r, r, r - 2);
-    return path;
+    return Skia.PathBuilder.Make().addCircle(r, r, r - 2).detach();
   }, [r]);
   return (
     <Canvas

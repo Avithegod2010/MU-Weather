@@ -85,8 +85,10 @@ export function CurrentWeather({ theme, location, current, today, conditionLabel
   const reducedMotion = useReducedMotion();
   const scrollY = useScrollY();
 
-  // The temperature counts up from zero on first render (instant under reduce-motion).
-  const shownTemperature = useCountUp(current.temperature, { from: 0, duration: 1000, delay: 150 });
+  // No sweep from zero on open: a 1 s numeric animation on every launch meant the
+  // hero re-rendered 60 times while fonts and the sky were still settling. The
+  // count-up now only runs when the value actually changes (a refresh).
+  const shownTemperature = useCountUp(current.temperature, { duration: 600 });
 
   const iconSize = compact ? 72 : 84;
   const haloSize = iconSize + 124;

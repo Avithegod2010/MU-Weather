@@ -26,8 +26,7 @@ export function StormRing({ progress, color, trackColor, size = 96, reducedMotio
   const stroke = Math.max(5, size * 0.07);
   const radius = (size - stroke) / 2;
   const center = size / 2;
-  const circle = Skia.Path.Make();
-  circle.addCircle(center, center, radius);
+  const circle = Skia.PathBuilder.Make().addCircle(center, center, radius).detach();
 
   const shown = useSharedValue(progress);
   useEffect(() => {

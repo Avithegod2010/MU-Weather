@@ -37,6 +37,16 @@ Native Android surfaces, and a usability pass driven by owner-reported overlap, 
 - **Dashboard widget clock is two tap targets.** The weekday opens the system calendar, the hour opens the clock app, and the rest of the widget opens MU Weather; both fall back to the app when no handler exists. The weekday is localized and the clock honours 12/24-hour.
 - **Lint is clean at the error level** (10 errors → 0); the `useDeviceLocation` callback was renamed because its `use` prefix made ESLint treat it as a hook.
 
+### Sky and launch (2026-12-08)
+- **The launch no longer flashes.** The native splash is held until the feed (or the empty state) is actually rendered, with a 2.5 s release timer, instead of auto-hiding on a blank view while the fonts load. The hero then fades in as the splash leaves.
+- **The clouds move, continuously.** Two cloud sheets with different noise seeds scroll past each other at different speeds and heights, wrapping seamlessly so there is never a seam or a jump, and the deck never shows the same layout twice. A slow breathing between the two sheets makes the clouds gather and thin.
+- **The sky follows the forecast.** Deck thickness comes from the current condition (overcast 0.52, rain 0.60, thunder 0.66, clear 0.12), damped on bright palettes so text contrast holds, and wind speed multiplies the drift up to about 2.5×. Rain and snow react to the same wind: streaks slant, flakes are pushed sideways, and density still follows precipitation and probability.
+- **Calmer reveals.** Rise is 12 px instead of 30, reveal 380 ms instead of 560, wipe 520 ms instead of 900, and the per-card stagger is capped at 140 ms. The wipe used to scale each card from its left edge, which squashed the text inside it; it now slides instead.
+- **The hero no longer counts up from zero.** The temperature animated 0 → its value over a second on every launch, re-rendering the hero ~60 times while the fonts and sky were still settling. It now shows the real value immediately and only animates when the value changes.
+- **The cloud sheet no longer shows a seam.** The noise was baked periodic in x only, and Skia needs both tile sizes to make it periodic at all — so the second copy of the sheet began on a hard vertical edge, which is the straight line that appeared behind the header buttons. Both sheets are re-baked periodic on both axes; the jump between neighbouring columns across the join went from 114/765 to 7/765.
+- **The pinned header no longer draws a box.** Its scroll backdrop was inset by the row's 16 dp padding and stopped below the status bar, so once it faded in it looked like a rectangle pinned around the bell, search and settings buttons. It now spans the full width, reaches the top edge and fades out at the bottom.
+- **Icon identity fixed.** The Android adaptive icon was still the template art (a blue "A" over a light measurement grid) and the splash image was a measurement grid. Both are rebuilt from the app's own sun-and-cloud mark, the adaptive background is the tile navy `#1C385F`, and the favicon is redrawn from the same mark.
+
 ### Changed
 - Orientation is now `user`; the app supports landscape, tablets and foldables.
 - Predictive back remains **off**: React Native 0.86 does not deliver JS back events on API 33-35 with the flag enabled. Back is handled explicitly for every overlay.

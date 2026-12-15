@@ -46,8 +46,8 @@ export const TYPE = {
 export const MOTION = {
   fast: 180,
   base: 320,
-  reveal: 560,
-  wipe: 900,
+  reveal: 380,
+  wipe: 520,
   slow: 620,
   ambient: 9000,
 } as const;
