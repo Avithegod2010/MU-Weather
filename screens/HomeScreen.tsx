@@ -96,7 +96,6 @@ import { computeHighlights } from '../utils/highlights';
 import { weekendVerdict } from '../utils/weekendScore';
 import { Reveal, ScrollYProvider } from '../components/Reveal';
 import { ChapterHeader } from '../components/ChapterHeader';
-import { HeaderBackdrop } from '../components/HeaderBackdrop';
 import { Surface } from '../components/Surface';
 import { SkeletonDashboard } from '../components/Skeleton';
 import { ErrorState } from '../components/ErrorState';
@@ -1042,7 +1041,6 @@ export function HomeScreen({ onReady }: HomeScreenProps = {}) {
         <ScrollYProvider value={scrollY}>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: insets.top + 8, paddingHorizontal: 16, zIndex: 20, elevation: 8 }}>
-            <HeaderBackdrop color={theme.gradient[0]} topInset={insets.top} />
             <Surface theme={theme} style={styles.locationButton}>
               <Pressable
                 style={({ pressed }) => [styles.pillInner, pressed && { opacity: 0.7 }]}

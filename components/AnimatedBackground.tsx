@@ -106,23 +106,23 @@ interface CloudProfile {
 }
 
 const CLOUD_PROFILE: Record<WeatherCondition, CloudProfile> = {
-  clear: { coverage: 0.53, softness: 0.18, alpha: 0.34, shade: 0.78, scale: 3.2 },
-  partlyCloudy: { coverage: 0.47, softness: 0.22, alpha: 0.46, shade: 0.74, scale: 2.9 },
-  cloudy: { coverage: 0.35, softness: 0.28, alpha: 0.6, shade: 0.64, scale: 2.4 },
-  fog: { coverage: 0.38, softness: 0.34, alpha: 0.36, shade: 0.8, scale: 2.6 },
-  drizzle: { coverage: 0.31, softness: 0.28, alpha: 0.62, shade: 0.6, scale: 2.3 },
-  rain: { coverage: 0.3, softness: 0.28, alpha: 0.64, shade: 0.58, scale: 2.3 },
-  showers: { coverage: 0.31, softness: 0.28, alpha: 0.62, shade: 0.6, scale: 2.35 },
-  freezing: { coverage: 0.32, softness: 0.28, alpha: 0.62, shade: 0.62, scale: 2.4 },
-  snow: { coverage: 0.33, softness: 0.3, alpha: 0.58, shade: 0.7, scale: 2.5 },
-  thunder: { coverage: 0.27, softness: 0.3, alpha: 0.7, shade: 0.5, scale: 2.2 },
+  clear: { coverage: 0.54, softness: 0.28, alpha: 0.22, shade: 0.8, scale: 3.0 },
+  partlyCloudy: { coverage: 0.48, softness: 0.3, alpha: 0.3, shade: 0.76, scale: 2.8 },
+  cloudy: { coverage: 0.37, softness: 0.34, alpha: 0.4, shade: 0.68, scale: 2.4 },
+  fog: { coverage: 0.39, softness: 0.38, alpha: 0.24, shade: 0.82, scale: 2.6 },
+  drizzle: { coverage: 0.33, softness: 0.34, alpha: 0.42, shade: 0.64, scale: 2.3 },
+  rain: { coverage: 0.32, softness: 0.34, alpha: 0.44, shade: 0.62, scale: 2.3 },
+  showers: { coverage: 0.33, softness: 0.34, alpha: 0.42, shade: 0.64, scale: 2.35 },
+  freezing: { coverage: 0.34, softness: 0.34, alpha: 0.42, shade: 0.66, scale: 2.4 },
+  snow: { coverage: 0.35, softness: 0.36, alpha: 0.4, shade: 0.72, scale: 2.5 },
+  thunder: { coverage: 0.29, softness: 0.36, alpha: 0.48, shade: 0.54, scale: 2.2 },
 };
 
 const CLOUD_PROFILE_UNKNOWN: CloudProfile = {
-  coverage: 0.45,
-  softness: 0.28,
-  alpha: 0.42,
-  shade: 0.68,
+  coverage: 0.46,
+  softness: 0.32,
+  alpha: 0.3,
+  shade: 0.7,
   scale: 2.7,
 };
 
@@ -176,19 +176,18 @@ half4 main(float2 xy) {
   float2 p = uv * uScale + uOffset;
   p.y *= 1.15;
 
-  float2 driftA = float2(uTime * 0.010, uTime * 0.004);
-  float2 driftB = float2(uTime * 0.022, uTime * 0.009);
+  float2 driftA = float2(uTime * 0.014, uTime * 0.005);
+  float2 driftB = float2(uTime * 0.030, uTime * 0.012);
   float mass = fbm(p * 0.5 + driftA);
   float billow = fbm(p * 1.2 - driftB + mass * 1.4);
   float field = billow * 0.66 + mass * 0.34;
-  field += 0.05 * vnoise(p * 7.0 - driftB);
+  field += 0.02 * vnoise(p * 5.0 - driftB);
 
   // Patches where the deck thins, but never a fully empty sky.
   float gap = fbm(p * 0.28 - driftA * 0.5);
 
   float cut = smoothstep(uCoverage, uCoverage + uSoftness, field);
-  cut *= mix(0.4, 1.0, smoothstep(0.25, 0.75, gap));
-  cut *= mix(1.0, 0.0, smoothstep(0.58, 1.15, uv.y));
+  cut *= mix(0.5, 1.0, smoothstep(0.25, 0.75, gap));
 
   // Lit from above: crests catch the light, hollows stay heavy.
   float shade = uShade + (1.0 - uShade) * smoothstep(0.1, 0.95, field);
@@ -653,7 +652,7 @@ function CloudField({
   const tint = useMemo(() => mixHex(sky[2], '#FFFFFF', lift), [sky, lift]);
   const color = useMemo(() => hexToUnit(tint), [tint]);
   // 0 km/h still drifts; a gale roughly triples the speed.
-  const drift = 0.018 + Math.min(60, Math.max(0, wind)) * 0.0011;
+  const drift = 0.026 + Math.min(60, Math.max(0, wind)) * 0.0014;
 
   const coverage = useTimed(profile.coverage);
   const softness = useTimed(profile.softness);
@@ -683,9 +682,9 @@ function CloudField({
       uTime: t * 0.8,
       uOffset: vec(t * drift * 0.55, t * drift * 0.14),
       uScale: scale.value * 0.72,
-      uCoverage: Math.min(0.62, coverage.value + 0.05),
+      uCoverage: Math.min(0.62, coverage.value + 0.04),
       uSoftness: softness.value + 0.06,
-      uAlpha: alpha.value * 0.42,
+      uAlpha: alpha.value * 0.34,
       uShade: Math.min(0.92, shade.value + 0.06),
       uColor: color,
     };
