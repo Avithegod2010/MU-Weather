@@ -7,10 +7,10 @@ name: Build APK
 #   gh workflow run build-apk.yml --repo Avithegod2010/MU-Weather --ref <branch>
 on:
   workflow_dispatch:
+  # Manual batch trigger: update the build-apk branch only when a batch is ready.
   push:
     branches:
-      - master
-      - feat/v1.8.0-native-android
+      - build-apk
 
 permissions:
   contents: read
