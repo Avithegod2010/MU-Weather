@@ -1,0 +1,141 @@
+name: Build APK
+
+# Builds the installable release APK for MU Weather on GitHub-hosted runners.
+# Release builds use the project's standard debug signing config (same
+# certificate as the previously distributed test builds), so no signing
+# secrets are required. Run from the Actions tab or:
+#   gh workflow run build-apk.yml --repo Avithegod2010/MU-Weather --ref <branch>
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      # A React Native build compiles native code and can exceed the runner's
+      # ~14 GB disk. Unrelated preinstalled toolchains are safe to reclaim.
+      - name: Reclaim runner disk space
+        run: |
+          set -uo pipefail
+          before=$(df -BM --output=avail / | tail -1 | tr -dc '0-9')
+          for target in /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+                        /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy; do
+            if [ -d "$target" ]; then sudo rm -rf "$target" || true; fi
+          done
+          if command -v docker >/dev/null 2>&1; then
+            sudo docker image prune -af >/dev/null 2>&1 || true
+            sudo docker system prune -af --volumes >/dev/null 2>&1 || true
+          fi
+          if command -v apt-get >/dev/null 2>&1; then
+            sudo apt-get clean >/dev/null 2>&1 || true
+            sudo rm -rf /var/lib/apt/lists/* 2>/dev/null || true
+          fi
+          after=$(df -BM --output=avail / | tail -1 | tr -dc '0-9')
+          echo "free disk: ${before} MB -> ${after} MB"
+
+      # Cap Ninja parallelism so native C++ compilation cannot spike memory and
+      # get the runner shut down mid-build.
+      - name: Cap native compile parallelism
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "cmake;3.22.1" >/dev/null 2>&1 || true
+          fi
+          for dir in "$SDK"/cmake/*; do
+            n="$dir/bin/ninja"
+            [ -f "$n" ] || continue
+            if [ ! -f "$n.real" ]; then
+              sudo mv "$n" "$n.real"
+              cat > /tmp/ninja-wrapper <<'WRAP'
+          #!/bin/sh
+          case " $* " in
+            *" -t "*|*" --version"*|*" -h"*) exec "$0.real" "$@" ;;
+          esac
+          exec "$0.real" "$@" -j 2
+          WRAP
+              sudo install -m 755 /tmp/ninja-wrapper "$n"
+            fi
+            echo "capped ninja: $n (jobs=2)"
+          done
+
+      - name: Install dependencies and generate Android project
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund --prefer-offline
+          npx expo prebuild --platform android --no-install
+          test -x android/gradlew
+
+      - name: Build release APK
+        working-directory: android
+        timeout-minutes: 75
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease \
+            --no-watch-fs \
+            --max-workers=1 \
+            -Dorg.gradle.jvmargs=-Xmx2g \
+            --stacktrace \
+            --console=plain
+
+      - name: Verify APKs
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BT="$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)"
+          OUT="android/app/build/outputs/apk/release"
+          find "$OUT" -maxdepth 1 -name '*.apk' -printf '%f  %s bytes\n' | sort
+          APK="$OUT/app-arm64-v8a-release.apk"
+          test -f "$APK"
+          "$BT/aapt" dump badging "$APK" | head -2
+          "$BT/apksigner" verify --print-certs "$APK"
+          sha256sum "$OUT"/*.apk
+          {
+            echo "## MU Weather APK"
+            echo ""
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Ref: \`${GITHUB_REF_NAME}\`"
+            echo ""
+            echo "| APK | Size |"
+            echo "| --- | --- |"
+            for f in "$OUT"/*.apk; do
+              echo "| \`$(basename "${f}")\` | $(( $(stat -c%s "${f}") / 1048576 )) MB |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: mu-weather-apk-${{ github.run_number }}
+          retention-days: 7
+          if-no-files-found: error
+          path: android/app/build/outputs/apk/release/*.apk
