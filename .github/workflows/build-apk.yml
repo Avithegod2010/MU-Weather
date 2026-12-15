@@ -7,6 +7,10 @@ name: Build APK
 #   gh workflow run build-apk.yml --repo Avithegod2010/MU-Weather --ref <branch>
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - master
+      - feat/v1.8.0-native-android
 
 permissions:
   contents: read
