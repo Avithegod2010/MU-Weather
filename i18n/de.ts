@@ -879,4 +879,24 @@ export const de: Strings = {
 
 
 
+  mode_title: 'Wähle, wie du MU Weather nutzt',
+  mode_body: 'Einfach zeigt nur das Wesentliche. Erweitert zeigt jede Karte und jedes Werkzeug. Du kannst jederzeit in den Einstellungen wechseln — nichts geht verloren.',
+  mode_simple: 'Einfach',
+  mode_simple_desc: 'Aktuelles Wetter, Unwetterwarnungen, Regen-Nowcast, Stunden- und Tagesvorhersage sowie Wind, UV, Luftfeuchte, Luftdruck und Luftqualität.',
+  mode_advanced: 'Erweitert',
+  mode_advanced_desc: 'Alle Karten und Werkzeuge: volle Vorhersage, Diagramme, Verlauf, Modelle, Tagebuch, Planung und Dashboard-Bearbeitung.',
+  mode_switch: 'App-Modus',
+  mode_switch_sub: 'Einfach zeigt das Wesentliche. Erweitert schaltet alle Karten und Werkzeuge frei.',
+  mode_switch_later: 'Vorerst Erweitert behalten',
+  tour_title: 'Ein kurzer Überblick',
+  tour_start: 'Kurze Tour starten',
+  tour_skip: 'Tour überspringen',
+  tour_1_title: 'Ein Himmel, der zum Wetter passt',
+  tour_1_body: 'Wolken, Sonne, Regen und Schnee bewegen sich sanft mit den aktuellen Bedingungen.',
+  tour_2_title: 'Alles Wichtige auf einen Blick',
+  tour_2_body: 'Aktuelle Bedingungen, die nächsten Stunden, Regen-Nowcast und Vorhersage für 7–16 Tage.',
+  tour_3_title: 'Warnungen, die zählen',
+  tour_3_body: 'Unwetterwarnungen sowie optionale Hinweise zu Regen, Hitze, Frost und Polarlichtern.',
+  tour_4_title: 'Mach es zu deinem – privat',
+  tour_4_body: 'Widgets, Themes, Einheiten und Dashboard-Bearbeitung in Erweitert – ohne Konto, Tracking oder API-Schlüssel.',
 };

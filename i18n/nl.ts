@@ -879,4 +879,24 @@ export const nl: Strings = {
 
 
 
+  mode_title: 'Kies hoe je MU Weather gebruikt',
+  mode_body: 'Eenvoudig houdt alleen het essentiële. Geavanceerd toont elke kaart en elk hulpmiddel. Je kunt altijd wisselen in Instellingen — er gaat niets verloren.',
+  mode_simple: 'Eenvoudig',
+  mode_simple_desc: 'Actueel weer, ernstige waarschuwingen, regennowcast, uur- en dagverwachting, plus wind, UV, luchtvochtigheid, luchtdruk en luchtkwaliteit.',
+  mode_advanced: 'Geavanceerd',
+  mode_advanced_desc: 'Elke kaart en elk hulpmiddel: volledige verwachting, grafieken, geschiedenis, modellen, dagboek, planning en dashboardbewerking.',
+  mode_switch: 'Appmodus',
+  mode_switch_sub: 'Eenvoudig houdt het essentiële. Geavanceerd maakt elke kaart en elk hulpmiddel beschikbaar.',
+  mode_switch_later: 'Houd voorlopig Geavanceerd',
+  tour_title: 'Een snelle rondleiding',
+  tour_start: 'Start de korte tour',
+  tour_skip: 'Tour overslaan',
+  tour_1_title: 'Een lucht die meebeweegt met het weer',
+  tour_1_body: 'Wolken, zon, regen en sneeuw bewegen rustig mee met de actuele omstandigheden.',
+  tour_2_title: 'Alles wat je nodig hebt in één oogopslag',
+  tour_2_body: 'Actuele omstandigheden, de komende uren, regennowcast en de verwachting voor 7–16 dagen.',
+  tour_3_title: 'Waarschuwingen die ertoe doen',
+  tour_3_body: 'Ernstige weerwaarschuwingen en optionele meldingen voor regen, hitte, vorst en aurora.',
+  tour_4_title: 'Maak het van jou, privé',
+  tour_4_body: 'Widgets, thema’s, eenheden en dashboardbewerking in Geavanceerd — zonder account, tracking of API-sleutels.',
 };

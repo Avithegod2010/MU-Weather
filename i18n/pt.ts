@@ -1206,4 +1206,24 @@ export const pt: Strings = {
 
 
 
+  mode_title: 'Escolha como quer usar o MU Weather',
+  mode_body: 'Simples mantém só o essencial. Avançado mostra todos os cartões e ferramentas. Pode mudar quando quiser nas Definições — nada se perde.',
+  mode_simple: 'Simples',
+  mode_simple_desc: 'Tempo atual, alertas graves, nowcast de chuva, previsão horária e diária, mais vento, UV, humidade, pressão e qualidade do ar.',
+  mode_advanced: 'Avançado',
+  mode_advanced_desc: 'Todos os cartões e ferramentas: previsão completa, gráficos, histórico, modelos, diário, planeamento e edição do painel.',
+  mode_switch: 'Modo da app',
+  mode_switch_sub: 'Simples mantém o essencial. Avançado desbloqueia todos os cartões e ferramentas.',
+  mode_switch_later: 'Manter Avançado por agora',
+  tour_title: 'Uma vista rápida',
+  tour_start: 'Fazer a visita rápida',
+  tour_skip: 'Saltar visita',
+  tour_1_title: 'Um céu que segue o tempo',
+  tour_1_body: 'Nuvens, sol, chuva e neve movem-se suavemente com as condições atuais.',
+  tour_2_title: 'Tudo o que precisa num olhar',
+  tour_2_body: 'Condições atuais, as próximas horas, nowcast de chuva e previsão para 7–16 dias.',
+  tour_3_title: 'Alertas que importam',
+  tour_3_body: 'Avisos de tempo severo e alertas opcionais de chuva, calor, geada e aurora.',
+  tour_4_title: 'Torne-o seu, com privacidade',
+  tour_4_body: 'Widgets, temas, unidades e edição do painel em Avançado — sem conta, rastreio ou chaves API.',
 };

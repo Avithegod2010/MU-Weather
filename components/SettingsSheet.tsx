@@ -92,6 +92,7 @@ import {
   effectiveLanguage,
 } from '../hooks/useSettings';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
+import type { AppMode } from '../config/appModes';
 import { PACKAGE_NAME } from '../hooks/useAppUpdate';
 import { RELEASES_PAGE } from '../utils/appUpdate';
 import { openInstallPermissionSettings } from '../utils/installUpdate';
@@ -933,6 +934,228 @@ export function SettingsSheet({
           new Date(lastUpdated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
         );
 
+  if (settings.appMode === 'simple' && view === 'main') {
+    const simpleLanguage =
+      LANGUAGES.find((option) => option.key === effectiveLanguage(settings))?.native ?? 'English';
+    return (
+      <Overlay theme={theme} visible={visible} onClose={onClose} panelStyle="bottom" fullScreen>
+        <View style={styles.titleRow}>
+          <Pressable
+            onPress={() => {
+              haptics.select();
+              onClose();
+            }}
+            hitSlop={8}
+            style={styles.backButton}
+            accessibilityRole="button"
+            accessibilityLabel={t('a11y_close')}
+          >
+            <ChevronLeft size={24} color={inputColor} strokeWidth={2.4} />
+          </Pressable>
+          <Text style={[styles.title, { color: inputColor, flex: 1 }]} numberOfLines={1}>
+            {t('s_title')}
+          </Text>
+        </View>
+        <KeyboardAvoidingView
+          style={styles.scrollHost}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ScrollView
+            style={styles.scrollArea}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
+          >
+            <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+              {t('mode_switch')}
+            </Text>
+            <Text style={[styles.captionLine, { color: mutedInk }]}>{t('mode_switch_sub')}</Text>
+            <View style={styles.segmentRow}>
+              <Segmented
+                theme={theme}
+                options={[
+                  { value: 'simple', label: t('mode_simple') },
+                  { value: 'advanced', label: t('mode_advanced') },
+                ]}
+                value={settings.appMode}
+                onChange={(value) => {
+                  haptics.select();
+                  onUpdate({ appMode: value as AppMode, modePromptSeen: true });
+                }}
+              />
+            </View>
+
+            <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+              {t('s_unit_presets')}
+            </Text>
+            <Text style={[styles.captionLine, { color: mutedInk }]}>{t('s_unit_presets_sub')}</Text>
+            <View style={styles.segmentRow}>
+              <Segmented
+                theme={theme}
+                options={[
+                  { value: 'metric', label: t('preset_metric') },
+                  { value: 'us', label: t('preset_us') },
+                  { value: 'uk', label: t('preset_uk') },
+                ]}
+                value={activeUnitPreset ?? ''}
+                onChange={(value) => {
+                  const patch = UNIT_PRESETS[value];
+                  if (patch) {
+                    haptics.select();
+                    onUpdate(patch);
+                  }
+                }}
+              />
+            </View>
+
+            <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+              {t('s_theme')}
+            </Text>
+            <Text style={[styles.captionLine, { color: mutedInk }]}>{t('s_theme_sub')}</Text>
+            <View style={styles.segmentRow}>
+              <Segmented
+                theme={theme}
+                options={[
+                  { value: 'system', label: t('theme_system') },
+                  { value: 'light', label: t('theme_light') },
+                  { value: 'dark', label: t('theme_dark') },
+                ]}
+                value={settings.themeMode}
+                onChange={(value) => {
+                  haptics.select();
+                  onUpdate({ themeMode: value as AppSettings['themeMode'] });
+                }}
+              />
+            </View>
+
+            <View style={[styles.row, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+              <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+                <Sunrise size={20} color={theme.textPrimary} strokeWidth={2} />
+              </View>
+              <View style={styles.rowTexts}>
+                <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_sky_motion')}</Text>
+                <Text style={[styles.rowSubtitle, { color: mutedInk }]}>{t('s_sky_motion_sub')}</Text>
+              </View>
+              <SlidingSwitch
+                theme={theme}
+                accessibilityLabel={t('s_sky_motion')}
+                value={ready ? settings.skyMotion : true}
+                onValueChange={(value) => onUpdate({ skyMotion: value })}
+                trackColor={{ true: theme.accent, false: theme.trackColor }}
+                thumbColor={settings.skyMotion ? '#FFFFFF' : theme.textTertiary}
+                ios_backgroundColor={theme.trackColor}
+              />
+            </View>
+
+            <Pressable
+              onPress={() => {
+                haptics.select();
+                setView('language');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('s_language')}
+              style={({ pressed }) => [
+                styles.row,
+                { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+                pressed && { opacity: 0.75 },
+              ]}
+            >
+              <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+                <Languages size={20} color={theme.textPrimary} strokeWidth={2} />
+              </View>
+              <View style={styles.rowTexts}>
+                <Text style={[styles.rowTitle, { color: inputColor }]}>{t('s_language')}</Text>
+                <Text style={[styles.rowSubtitle, { color: mutedInk }]}>{simpleLanguage}</Text>
+              </View>
+              <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
+            </Pressable>
+
+            {onOpenAlerts ? (
+              <Pressable
+                onPress={() => {
+                  haptics.select();
+                  onOpenAlerts();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t('s_sec_notifications')}
+                style={({ pressed }) => [
+                  styles.row,
+                  { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+                  pressed && { opacity: 0.75 },
+                ]}
+              >
+                <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+                  <Bell size={20} color={theme.textPrimary} strokeWidth={2} />
+                </View>
+                <View style={styles.rowTexts}>
+                  <Text style={[styles.rowTitle, { color: inputColor }]}>
+                    {t('s_sec_notifications')}
+                  </Text>
+                  <Text style={[styles.rowSubtitle, { color: mutedInk }]}>
+                    {t('s_bgalerts_sub')}
+                  </Text>
+                </View>
+                <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              onPress={() => {
+                haptics.select();
+                setView('about');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('about_title')}
+              style={({ pressed }) => [
+                styles.row,
+                { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+                pressed && { opacity: 0.75 },
+              ]}
+            >
+              <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+                <Info size={20} color={theme.textPrimary} strokeWidth={2} />
+              </View>
+              <View style={styles.rowTexts}>
+                <Text style={[styles.rowTitle, { color: inputColor }]}>{t('about_title')}</Text>
+                <Text style={[styles.rowSubtitle, { color: mutedInk }]}>{APP_VERSION}</Text>
+              </View>
+              <ChevronRight size={20} color={theme.textTertiary} strokeWidth={2.2} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                haptics.select();
+                onRestartSetup();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('ob2_restart')}
+              style={({ pressed }) => [
+                styles.row,
+                { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+                pressed && { opacity: 0.75 },
+              ]}
+            >
+              <View style={[styles.iconBox, { backgroundColor: theme.chipBg }]}>
+                <RotateCcw size={20} color={theme.textPrimary} strokeWidth={2} />
+              </View>
+              <View style={styles.rowTexts}>
+                <Text style={[styles.rowTitle, { color: inputColor }]}>{t('ob2_restart')}</Text>
+                <Text style={[styles.rowSubtitle, { color: mutedInk }]}>{t('ob2_restart_sub')}</Text>
+              </View>
+            </Pressable>
+
+            <View style={[styles.noteCard, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+              <Info size={16} color={theme.textSecondary} strokeWidth={2.2} />
+              <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+                {t('s_general_note')}
+              </Text>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Overlay>
+    );
+  }
+
   return (
     <Overlay theme={theme} visible={visible} onClose={onClose} panelStyle="bottom" fullScreen>
       {view === 'main' ? (
@@ -1061,6 +1284,25 @@ export function SettingsSheet({
               </View>
             )
           ) : null}
+
+          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+            {t('mode_switch')}
+          </Text>
+          <Text style={[styles.captionLine, { color: mutedInk }]}>{t('mode_switch_sub')}</Text>
+          <View style={styles.segmentRow}>
+            <Segmented
+              theme={theme}
+              options={[
+                { value: 'simple', label: t('mode_simple') },
+                { value: 'advanced', label: t('mode_advanced') },
+              ]}
+              value={settings.appMode}
+              onChange={(value) => {
+                haptics.select();
+                onUpdate({ appMode: value as AppMode, modePromptSeen: true });
+              }}
+            />
+          </View>
 
           {/* Appearance: everything that changes how the app looks. */}
           <Text

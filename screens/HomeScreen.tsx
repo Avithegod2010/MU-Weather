@@ -76,6 +76,11 @@ import { TileDetailScreen, type TopicKey } from '../components/TileDetailScreen'
 import { DayDetailScreen } from '../components/DayDetailScreen';
 import { HistoricalExplorerScreen } from '../components/HistoricalExplorerScreen';
 import { FEATURES } from '../config/features';
+import {
+  effectiveDetailOrder,
+  effectiveHiddenTiles,
+  effectiveSectionOrder,
+} from '../config/appModes';
 import { applyHomeBackground } from '../config/backgrounds';
 import { applyColorTheme } from '../config/colorThemes';
 import { resolveMaterialYouPalette, refreshMaterialYouPalette, type MaterialYouPalette } from '../utils/materialYou';
@@ -136,6 +141,7 @@ import { useYearDays } from '../hooks/useYearDays';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { useAppUpdate } from '../hooks/useAppUpdate';
 import { OnboardingFlow } from '../components/OnboardingFlow';
+import { ModePrompt } from '../components/ModePrompt';
 import { DashboardEditor } from '../components/DashboardEditor';
 import {
   CHAPTER_TITLE_KEYS,
@@ -572,7 +578,13 @@ export function HomeScreen({ onReady }: HomeScreenProps = {}) {
     () => computeNowcast(weather.data?.minutely ?? []),
     [weather.data],
   );
-  const showSection = (key: string) => isCardVisible(settings.hiddenTiles ?? [], key);
+  const appMode = settings.appMode ?? 'advanced';
+  const isSimpleMode = appMode === 'simple';
+  const effectiveHidden = useMemo(
+    () => effectiveHiddenTiles(appMode, settings.hiddenTiles ?? []),
+    [appMode, settings.hiddenTiles],
+  );
+  const showSection = (key: string) => isCardVisible(effectiveHidden, key);
   const highlights = useMemo(
     () => (weather.data ? computeHighlights(weather.data, nowcast) : []),
     [weather.data, nowcast],
@@ -742,7 +754,7 @@ export function HomeScreen({ onReady }: HomeScreenProps = {}) {
   // dashboard editor and the home screen cannot drift apart. A chapter heading
   // is emitted wherever the chapter *changes*, which keeps the headings honest
   // even when someone puts a "week" card above a "now" card.
-  const orderedSections = (settings.sectionOrder ?? []).filter(
+  const orderedSections = effectiveSectionOrder(appMode, settings.sectionOrder ?? []).filter(
     (id) => SECTION_AVAILABLE[id] && showSection(id),
   );
 
@@ -1029,10 +1041,11 @@ export function HomeScreen({ onReady }: HomeScreenProps = {}) {
     <View style={styles.root}>
       <AnimatedBackground
         gradient={theme.gradient}
-        particles={particles}
+        particles={isSimpleMode ? null : particles}
         condition={condition}
         isDay={weatherThemeResult.isDay}
         animated={settings.skyMotion}
+        calm={isSimpleMode}
         wind={weather.data?.current.windSpeed ?? 0}
       />
       <StatusBar style={theme.isLight ? 'dark' : 'light'} />
@@ -1277,7 +1290,8 @@ export function HomeScreen({ onReady }: HomeScreenProps = {}) {
               ) : null}
 
               {/* Direct shortcut to personalization, so it is reachable without
-                  hunting through Settings. */}
+                  hunting through Settings. Simple mode has a fixed essentials dashboard. */}
+              {!isSimpleMode ? (
               <Reveal delay={30}>
                 <Pressable
                   onPress={() => {
@@ -1300,6 +1314,7 @@ export function HomeScreen({ onReady }: HomeScreenProps = {}) {
                   </Text>
                 </Pressable>
               </Reveal>
+              ) : null}
 
               {orderedSections.map((id, index) => {
                 const chapter = SECTION_CHAPTER[id];
@@ -1362,8 +1377,8 @@ export function HomeScreen({ onReady }: HomeScreenProps = {}) {
                   hourly={weather.data.hourly}
                   hourlyAll={weather.data.hourlyAll}
                   elevation={weather.data.elevation}
-                  hiddenTiles={settings.hiddenTiles}
-                  detailOrder={settings.detailOrder}
+                  hiddenTiles={effectiveHidden}
+                  detailOrder={effectiveDetailOrder(appMode, settings.detailOrder)}
                   onOpenTopic={
                     FEATURES.tileDetails
                       ? (topic) => {
@@ -1487,6 +1502,13 @@ export function HomeScreen({ onReady }: HomeScreenProps = {}) {
         update={appUpdate}
       />
 
+      <ModePrompt
+        theme={theme}
+        visible={onboarding.done === true && settingsReady && !settings.modePromptSeen}
+        onChoose={(mode) => updateSettings({ appMode: mode, modePromptSeen: true })}
+        onSkip={() => updateSettings({ modePromptSeen: true })}
+      />
+
       <OnboardingFlow
         theme={theme}
         visible={onboarding.done === false}
@@ -1500,7 +1522,7 @@ export function HomeScreen({ onReady }: HomeScreenProps = {}) {
 
       <DashboardEditor
         theme={theme}
-        visible={dashboardOpen}
+        visible={dashboardOpen && !isSimpleMode}
         onClose={() => setDashboardOpen(false)}
         state={{
           sectionOrder: settings.sectionOrder,

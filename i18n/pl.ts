@@ -1206,4 +1206,24 @@ export const pl: Strings = {
 
 
 
+  mode_title: 'Wybierz, jak używasz MU Weather',
+  mode_body: 'Prosty zostawia tylko najważniejsze. Zaawansowany pokazuje każdą kartę i narzędzie. Możesz zmienić w każdej chwili w Ustawieniach — nic nie ginie.',
+  mode_simple: 'Prosty',
+  mode_simple_desc: 'Bieżąca pogoda, poważne ostrzeżenia, nowcast deszczu, prognoza godzinowa i dzienna oraz wiatr, UV, wilgotność, ciśnienie i jakość powietrza.',
+  mode_advanced: 'Zaawansowany',
+  mode_advanced_desc: 'Wszystkie karty i narzędzia: pełna prognoza, wykresy, historia, modele, dziennik, planowanie i edycja panelu.',
+  mode_switch: 'Tryb aplikacji',
+  mode_switch_sub: 'Prosty zostawia najważniejsze. Zaawansowany odblokowuje każdą kartę i narzędzie.',
+  mode_switch_later: 'Na razie zostaw Zaawansowany',
+  tour_title: 'Szybkie spojrzenie',
+  tour_start: 'Rozpocznij krótką wycieczkę',
+  tour_skip: 'Pomiń wycieczkę',
+  tour_1_title: 'Niebo, które idzie za pogodą',
+  tour_1_body: 'Chmury, słońce, deszcz i śnieg delikatnie poruszają się wraz z aktualnymi warunkami.',
+  tour_2_title: 'Wszystko, co ważne, na pierwszy rzut oka',
+  tour_2_body: 'Bieżące warunki, najbliższe godziny, nowcast deszczu i prognoza na 7–16 dni.',
+  tour_3_title: 'Ostrzeżenia, które mają znaczenie',
+  tour_3_body: 'Ostrzeżenia o poważnej pogodzie oraz opcjonalne alerty deszczu, upału, przymrozku i zorzy.',
+  tour_4_title: 'Dostosuj po swojemu, prywatnie',
+  tour_4_body: 'Widgety, motywy, jednostki i edycja panelu w Zaawansowanym — bez konta, śledzenia i kluczy API.',
 };

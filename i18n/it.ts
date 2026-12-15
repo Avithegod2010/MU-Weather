@@ -879,4 +879,24 @@ export const it: Strings = {
 
 
 
+  mode_title: 'Scegli come usare MU Weather',
+  mode_body: 'Semplice tiene solo l’essenziale. Avanzato mostra ogni scheda e strumento. Puoi cambiare quando vuoi nelle Impostazioni — non si perde nulla.',
+  mode_simple: 'Semplice',
+  mode_simple_desc: 'Meteo attuale, avvisi gravi, nowcast pioggia, previsioni orarie e giornaliere, più vento, UV, umidità, pressione e qualità dell’aria.',
+  mode_advanced: 'Avanzato',
+  mode_advanced_desc: 'Ogni scheda e strumento: previsioni complete, grafici, storico, modelli, diario, pianificazione e modifica della dashboard.',
+  mode_switch: 'Modalità app',
+  mode_switch_sub: 'Semplice tiene l’essenziale. Avanzato sblocca ogni scheda e strumento.',
+  mode_switch_later: 'Mantieni Avanzato per ora',
+  tour_title: 'Una rapida occhiata',
+  tour_start: 'Fai il tour rapido',
+  tour_skip: 'Salta il tour',
+  tour_1_title: 'Un cielo che segue il meteo',
+  tour_1_body: 'Nuvole, sole, pioggia e neve si muovono piano con le condizioni attuali.',
+  tour_2_title: 'Tutto il necessario a colpo d’occhio',
+  tour_2_body: 'Condizioni attuali, le prossime ore, nowcast pioggia e previsioni a 7–16 giorni.',
+  tour_3_title: 'Avvisi che contano',
+  tour_3_body: 'Avvisi di meteo severo e allerte opzionali per pioggia, caldo, gelo e aurora.',
+  tour_4_title: 'Rendila tua, in privato',
+  tour_4_body: 'Widget, temi, unità e modifica della dashboard in Avanzato — senza account, tracciamento o chiavi API.',
 };

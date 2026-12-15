@@ -1332,6 +1332,26 @@ export const en = {
 
 
 
+  mode_title: 'Choose how you use MU Weather',
+  mode_body: 'Simple keeps only the essentials. Advanced shows every card and tool. You can switch anytime in Settings — nothing is lost.',
+  mode_simple: 'Simple',
+  mode_simple_desc: 'Current weather, severe alerts, rain nowcast, hourly and daily forecast, plus wind, UV, humidity, pressure and air quality.',
+  mode_advanced: 'Advanced',
+  mode_advanced_desc: 'Every card and tool: full forecast, charts, history, models, journal, planning and dashboard editing.',
+  mode_switch: 'App mode',
+  mode_switch_sub: 'Simple keeps the essentials. Advanced unlocks every card and tool.',
+  mode_switch_later: 'Keep Advanced for now',
+  tour_title: 'A quick look around',
+  tour_start: 'Take the quick tour',
+  tour_skip: 'Skip tour',
+  tour_1_title: 'A sky that matches the weather',
+  tour_1_body: 'Clouds, sun, rain and snow move gently with the current conditions.',
+  tour_2_title: 'Everything you need at a glance',
+  tour_2_body: 'Current conditions, the next hours, rain nowcast and the 7–16 day forecast.',
+  tour_3_title: 'Alerts that matter',
+  tour_3_body: 'Severe weather warnings, plus optional rain, heat, frost and aurora alerts.',
+  tour_4_title: 'Make it yours, privately',
+  tour_4_body: 'Widgets, themes, units and dashboard editing in Advanced — with no account, no tracking and no API keys.',
 };
 
 export type Strings = typeof en;

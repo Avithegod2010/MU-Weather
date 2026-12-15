@@ -879,4 +879,24 @@ export const hu: Strings = {
 
 
 
+  mode_title: 'Válaszd ki, hogyan használod a MU Weathert',
+  mode_body: 'Az Egyszerű csak a lényeget tartja meg. A Speciális minden kártyát és eszközt megmutat. A Beállításokban bármikor válthatsz — semmi sem vész el.',
+  mode_simple: 'Egyszerű',
+  mode_simple_desc: 'Jelenlegi időjárás, súlyos figyelmeztetések, eső-nowcast, óránkénti és napi előrejelzés, valamint szél, UV, páratartalom, nyomás és levegőminőség.',
+  mode_advanced: 'Speciális',
+  mode_advanced_desc: 'Minden kártya és eszköz: teljes előrejelzés, grafikonok, előzmények, modellek, napló, tervezés és irányítópult-szerkesztés.',
+  mode_switch: 'Alkalmazásmód',
+  mode_switch_sub: 'Az Egyszerű a lényeget tartja meg. A Speciális minden kártyát és eszközt felold.',
+  mode_switch_later: 'Maradjon egyelőre a Speciális',
+  tour_title: 'Gyors körkép',
+  tour_start: 'Rövid körbevezetés',
+  tour_skip: 'Körbevezetés kihagyása',
+  tour_1_title: 'Az időjáráshoz illő égbolt',
+  tour_1_body: 'A felhők, nap, eső és hó finoman mozognak az aktuális állapot szerint.',
+  tour_2_title: 'Minden fontos egy pillantásra',
+  tour_2_body: 'Jelenlegi állapot, a következő órák, eső-nowcast és 7–16 napos előrejelzés.',
+  tour_3_title: 'Fontos riasztások',
+  tour_3_body: 'Súlyos időjárási figyelmeztetések, valamint opcionális eső, hőség, fagy és sarki fény riasztások.',
+  tour_4_title: 'Tedd a sajátoddá, privát módon',
+  tour_4_body: 'Widgetek, témák, mértékegységek és irányítópult-szerkesztés a Speciálisban — fiók, követés és API-kulcsok nélkül.',
 };

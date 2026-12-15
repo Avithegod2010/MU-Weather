@@ -1206,4 +1206,24 @@ export const tr: Strings = {
 
 
 
+  mode_title: 'MU Weather’ı nasıl kullanacağını seç',
+  mode_body: 'Basit yalnızca temel şeyleri tutar. Gelişmiş tüm kartları ve araçları gösterir. Ayarlar’dan istediğin zaman değiştirebilirsin — hiçbir şey kaybolmaz.',
+  mode_simple: 'Basit',
+  mode_simple_desc: 'Güncel hava, ciddi uyarılar, yağış nowcast’i, saatlik ve günlük tahmin; ayrıca rüzgar, UV, nem, basınç ve hava kalitesi.',
+  mode_advanced: 'Gelişmiş',
+  mode_advanced_desc: 'Tüm kartlar ve araçlar: tam tahmin, grafikler, geçmiş, modeller, günlük, planlama ve pano düzenleme.',
+  mode_switch: 'Uygulama modu',
+  mode_switch_sub: 'Basit temel şeyleri tutar. Gelişmiş tüm kartları ve araçları açar.',
+  mode_switch_later: 'Şimdilik Gelişmiş’te kal',
+  tour_title: 'Hızlı bir bakış',
+  tour_start: 'Kısa turu başlat',
+  tour_skip: 'Turu atla',
+  tour_1_title: 'Havaya uyan gökyüzü',
+  tour_1_body: 'Bulutlar, güneş, yağmur ve kar güncel koşullara göre yavaşça hareket eder.',
+  tour_2_title: 'İhtiyacın olan her şey bir bakışta',
+  tour_2_body: 'Güncel koşullar, sonraki saatler, yağış nowcast’i ve 7–16 günlük tahmin.',
+  tour_3_title: 'Önemli uyarılar',
+  tour_3_body: 'Ciddi hava uyarıları, ayrıca isteğe bağlı yağış, sıcak, don ve aurora uyarıları.',
+  tour_4_title: 'Kendine göre özelleştir, gizliliğinle',
+  tour_4_body: 'Gelişmiş’te widget’lar, temalar, birimler ve pano düzenleme — hesap, izleme ve API anahtarı olmadan.',
 };

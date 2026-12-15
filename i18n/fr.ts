@@ -879,4 +879,24 @@ export const fr: Strings = {
 
 
 
+  mode_title: 'Choisissez comment utiliser MU Weather',
+  mode_body: 'Simple ne garde que l’essentiel. Avancé affiche toutes les cartes et tous les outils. Vous pouvez changer à tout moment dans les réglages — rien n’est perdu.',
+  mode_simple: 'Simple',
+  mode_simple_desc: 'Météo actuelle, alertes graves, nowcast de pluie, prévisions horaires et quotidiennes, plus vent, UV, humidité, pression et qualité de l’air.',
+  mode_advanced: 'Avancé',
+  mode_advanced_desc: 'Toutes les cartes et outils : prévisions complètes, graphiques, historique, modèles, journal, planification et édition du tableau de bord.',
+  mode_switch: 'Mode de l’application',
+  mode_switch_sub: 'Simple garde l’essentiel. Avancé débloque toutes les cartes et outils.',
+  mode_switch_later: 'Garder Avancé pour l’instant',
+  tour_title: 'Un aperçu rapide',
+  tour_start: 'Faire la visite rapide',
+  tour_skip: 'Passer la visite',
+  tour_1_title: 'Un ciel qui suit la météo',
+  tour_1_body: 'Nuages, soleil, pluie et neige bougent doucement selon les conditions actuelles.',
+  tour_2_title: 'Tout l’essentiel en un coup d’œil',
+  tour_2_body: 'Conditions actuelles, prochaines heures, nowcast de pluie et prévisions sur 7–16 jours.',
+  tour_3_title: 'Les alertes qui comptent',
+  tour_3_body: 'Avertissements météo graves et alertes optionnelles pluie, chaleur, gel et aurores.',
+  tour_4_title: 'Personnalisez, en toute intimité',
+  tour_4_body: 'Widgets, thèmes, unités et édition du tableau de bord en Avancé — sans compte, suivi ni clé API.',
 };

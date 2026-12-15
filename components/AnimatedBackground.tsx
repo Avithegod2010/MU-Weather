@@ -51,6 +51,8 @@ interface AnimatedBackgroundProps {
   animated?: boolean;
   /** Wind speed in km/h. Drives how fast the clouds travel. */
   wind?: number;
+  /** Simple mode: slower, quieter sky motion. */
+  calm?: boolean;
 }
 
 type GradientTuple = [string, string, string];
@@ -262,6 +264,7 @@ export function AnimatedBackground({
   isDay = true,
   animated = true,
   wind = 0,
+  calm = false,
 }: AnimatedBackgroundProps) {
   // Still when the OS asks for less motion or the sky animation is switched off.
   // Decorative rain and snow are skipped entirely in that case.
@@ -367,6 +370,7 @@ export function AnimatedBackground({
             effect={effect}
             sky={gradient}
             wind={wind}
+            calm={calm}
             cloudStrength={cloudStrength(gradient[0])}
           />
           {particles && !reducedMotion ? (
@@ -425,6 +429,7 @@ function SkyEffects({
   effect,
   sky,
   wind,
+  calm,
   cloudStrength: strength,
 }: LayerProps & {
   condition: WeatherCondition | null;
@@ -434,6 +439,7 @@ function SkyEffects({
   effect: SkRuntimeEffect | null;
   sky: readonly [string, string, string];
   wind: number;
+  calm: boolean;
   cloudStrength: number;
 }) {
   const clearSky = condition === 'clear' || condition === 'partlyCloudy';
@@ -452,6 +458,7 @@ function SkyEffects({
           isDay={isDay}
           sky={sky}
           wind={wind}
+          calm={calm}
           strength={strength}
           width={width}
           height={height}
@@ -631,6 +638,7 @@ function CloudField({
   isDay,
   sky,
   wind,
+  calm,
   strength,
   width,
   height,
@@ -642,6 +650,7 @@ function CloudField({
   isDay: boolean;
   sky: readonly [string, string, string];
   wind: number;
+  calm: boolean;
   strength: number;
 }) {
   const profile = (condition && CLOUD_PROFILE[condition]) || CLOUD_PROFILE_UNKNOWN;
@@ -660,8 +669,10 @@ function CloudField({
   const shade = useTimed(profile.shade);
   const scale = useTimed(profile.scale);
 
+  const calmScale = calm ? 0.55 : 1;
+  const calmAlpha = calm ? 0.85 : 1;
   const nearUniforms = useDerivedValue(() => {
-    const t = timeOf(clock, reducedMotion) / 1000;
+    const t = (timeOf(clock, reducedMotion) / 1000) * calmScale;
     return {
       uSize: vec(width, height),
       uTime: t,
@@ -669,14 +680,14 @@ function CloudField({
       uScale: scale.value,
       uCoverage: coverage.value,
       uSoftness: softness.value,
-      uAlpha: alpha.value,
+      uAlpha: alpha.value * calmAlpha,
       uShade: shade.value,
       uColor: color,
     };
   });
   // The far layer is larger, fainter and slower: parallax without a second scene.
   const farUniforms = useDerivedValue(() => {
-    const t = timeOf(clock, reducedMotion) / 1000;
+    const t = (timeOf(clock, reducedMotion) / 1000) * calmScale;
     return {
       uSize: vec(width, height),
       uTime: t * 0.8,
@@ -684,7 +695,7 @@ function CloudField({
       uScale: scale.value * 0.72,
       uCoverage: Math.min(0.62, coverage.value + 0.04),
       uSoftness: softness.value + 0.06,
-      uAlpha: alpha.value * 0.34,
+      uAlpha: alpha.value * 0.34 * calmAlpha,
       uShade: Math.min(0.92, shade.value + 0.06),
       uColor: color,
     };

@@ -879,4 +879,24 @@ export const id: Strings = {
 
 
 
+  mode_title: 'Pilih cara Anda memakai MU Weather',
+  mode_body: 'Sederhana hanya menyimpan hal penting. Lanjutan menampilkan semua kartu dan alat. Anda bisa berganti kapan saja di Pengaturan — tidak ada yang hilang.',
+  mode_simple: 'Sederhana',
+  mode_simple_desc: 'Cuaca saat ini, peringatan berat, nowcast hujan, prakiraan per jam dan harian, plus angin, UV, kelembapan, tekanan dan kualitas udara.',
+  mode_advanced: 'Lanjutan',
+  mode_advanced_desc: 'Semua kartu dan alat: prakiraan lengkap, grafik, riwayat, model, jurnal, perencanaan dan pengeditan dasbor.',
+  mode_switch: 'Mode aplikasi',
+  mode_switch_sub: 'Sederhana menyimpan hal penting. Lanjutan membuka semua kartu dan alat.',
+  mode_switch_later: 'Tetap Lanjutan untuk sekarang',
+  tour_title: 'Sekilas pandang',
+  tour_start: 'Ikuti tur singkat',
+  tour_skip: 'Lewati tur',
+  tour_1_title: 'Langit yang mengikuti cuaca',
+  tour_1_body: 'Awan, matahari, hujan dan salju bergerak lembut sesuai kondisi saat ini.',
+  tour_2_title: 'Semua yang penting dalam sekali lihat',
+  tour_2_body: 'Kondisi saat ini, jam-jam berikutnya, nowcast hujan dan prakiraan 7–16 hari.',
+  tour_3_title: 'Peringatan yang penting',
+  tour_3_body: 'Peringatan cuaca berat, plus opsi peringatan hujan, panas, embun beku dan aurora.',
+  tour_4_title: 'Jadikan milik Anda, tetap privat',
+  tour_4_body: 'Widget, tema, satuan dan pengeditan dasbor di Lanjutan — tanpa akun, pelacakan atau kunci API.',
 };

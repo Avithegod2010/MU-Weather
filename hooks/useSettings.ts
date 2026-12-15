@@ -22,6 +22,7 @@ import type { ModelKey } from '../api/providers';
 import { setLanguage } from '../utils/i18n';
 import type { LanguageKey } from '../utils/i18n';
 import { LANGUAGES, resolveSystemLanguage } from '../utils/i18n';
+import { normalizeAppMode, type AppMode } from '../config/appModes';
 import {
   DEFAULT_DETAIL_ORDER,
   DEFAULT_SECTION_ORDER,
@@ -116,6 +117,10 @@ export interface AppSettings {
   detailOrder: DetailCardId[];
   /** Which preset the dashboard currently matches, or 'custom' after edits. */
   dashboardPreset: DashboardPresetSetting;
+  /** Experience mode: Simple keeps only the essentials; Advanced shows every card and tool. */
+  appMode: AppMode;
+  /** One-time Simple/Advanced chooser for people upgrading from an older build. */
+  modePromptSeen: boolean;
   /**
    * Use the device language whenever the app supports it. The explicit pick in
    * `language` stays authoritative when this is off.
@@ -191,6 +196,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   detailOrder: [...DEFAULT_DETAIL_ORDER],
   /** Every card visible is what shipped before the presets existed. */
   dashboardPreset: 'advanced',
+  appMode: 'advanced',
+  modePromptSeen: false,
   languageFollowsSystem: false,
   autoUpdateCheck: false,
   lowDataMode: false,
@@ -348,6 +355,8 @@ export function useSettings() {
               sectionOrder: normalizeSectionOrder(saved.sectionOrder),
               detailOrder: normalizeDetailOrder(saved.detailOrder),
               hiddenTiles: normalizeHidden(saved.hiddenTiles),
+              appMode: normalizeAppMode(saved.appMode),
+              modePromptSeen: typeof saved.modePromptSeen === 'boolean' ? saved.modePromptSeen : false,
             };
             normalizePerformanceFields(saved, merged);
             // A stored preset label can go stale (a later release adds a card),
