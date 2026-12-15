@@ -124,6 +124,10 @@ Scan the QR code in Expo Go. Use `npx tsc --noEmit` for type checks and `npm tes
 <a name="-contributing"></a>
 <a name="-license"></a>
 
+## Beta channel
+
+Contributors and testers use the [`beta` branch](https://github.com/Avithegod2010/MU-Weather/tree/beta) and pre-release builds tagged `v*-beta.*` on the [releases page](https://github.com/Avithegod2010/MU-Weather/releases). Stable installs keep following stable releases only. Target `beta` with new work before it is promoted to `master`.
+
 ## Project links
 
 [All features](REFERENCE.md#features) · [Data sources and permissions](REFERENCE.md#data-sources--attribution) · [Languages](REFERENCE.md#languages) · [FAQ](REFERENCE.md#faq) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

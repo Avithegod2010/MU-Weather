@@ -36,7 +36,11 @@ jobs:
       - name: Create or update the release
         uses: softprops/action-gh-release@v2
         with:
+          name: MU Weather ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body_path: /tmp/release-body.md
           draft: false
-          prerelease: false
+          # Tags such as v1.8.0-beta.1 are published as GitHub pre-releases so
+          # the stable /releases/latest endpoint (used by the in-app updater)
+          # keeps pointing at the latest stable build.
+          prerelease: ${{ contains(github.ref_name, '-') }}
