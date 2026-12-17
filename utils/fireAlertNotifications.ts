@@ -19,6 +19,7 @@ import { assessWeatherCacheFreshness, weatherLocationKey } from './freshnessPoli
 import { getLanguage, t } from './i18n';
 import type { WeatherBundle } from '../api/types';
 import { fetchNwsAlerts, inNwsArea } from '../api/nws';
+import { ensureWeatherChannels } from './weatherChannels';
 
 export const ALERTS_STORAGE_KEY = '@mu_weather/alerts_v1';
 const FIRED_KEY = '@mu_weather/alert_fired_v1';
@@ -55,15 +56,9 @@ function withFiredLock<T>(task: () => Promise<T>): Promise<T> {
 }
 
 export async function ensureChannel(): Promise<void> {
-  try {
-    await Notifications.setNotificationChannelAsync('weather-alerts', {
-      name: 'Weather alerts',
-      importance: Notifications.AndroidImportance.HIGH,
-      lightColor: '#3D6FD8',
-    });
-  } catch {
-    // Channel creation is best-effort.
-  }
+  // One shared definition for alert, digest and status channels. Creating an
+  // existing channel is a cheap no-op on Android, and the wrapper never throws.
+  await ensureWeatherChannels();
 }
 
 /**

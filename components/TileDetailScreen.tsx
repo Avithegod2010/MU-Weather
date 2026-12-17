@@ -230,7 +230,7 @@ export function DetailChart({
           series={series}
           bandPath={bandPath || undefined}
           columns={columns}
-          dotFill={theme.isLight ? '#FFFFFF' : '#F6F9FD'}
+          dotFill={theme.textPrimary}
           dataKey={dataKey}
         />
         <View style={styles.chartTimes}>

@@ -7,7 +7,9 @@ import type { AppTheme } from '../theme/palettes';
 import type { EnsembleRainEpisodePoint, EnsembleSpreadPoint, HourPoint } from '../api/types';
 import { alignEnsembleRainProbabilities } from '../utils/rainChartOverlay';
 import { formatHourLabel } from '../utils/format';
+import { withAlpha } from '../utils/color';
 import { F } from '../theme/typography';
+import { seriesColor } from '../theme/tokens';
 import { useReducedMotion } from '../utils/reduceMotion';
 import type { RainCalibrationSummary } from '../utils/rainCalibrationMath';
 import { ENSEMBLE_TTL_MS } from '../utils/ensembleCache';
@@ -142,6 +144,14 @@ export function RainProbabilityChart({
     : null;
   const episodeNote = calibration ? t('rain_episode_probability_note') : null;
   const hourlyMethodNote = t('rain_probability_method_note');
+  // Series colours follow the resolved ink, not the sky (theme/tokens.ts).
+  const inkIsDark = theme.inkIsDark ?? theme.isLight;
+  const primarySeries = seriesColor('primary', theme);
+  const ensembleSeries = seriesColor('ensemble', theme);
+  const barColors: [string, string] = [seriesColor('precipLight', theme), seriesColor('precipHeavy', theme)];
+  // The peak chip is filled with the primary series colour, so its label takes
+  // the opposite ink rather than a hardcoded white.
+  const onPrimarySeries = inkIsDark ? '#FFFFFF' : '#101828';
   const ensembleFreshness = assessSignalFreshness(ensembleFetchedAt, now, ENSEMBLE_TTL_MS);
   const fetchedTimeLabel = typeof ensembleFetchedAt === 'number' && Number.isFinite(ensembleFetchedAt)
     ? new Date(ensembleFetchedAt).toLocaleString(getLanguage(), {
@@ -224,16 +234,14 @@ export function RainProbabilityChart({
       {hasEnsembleSnapshot ? (
         <View style={styles.legendRow}>
           <View style={styles.legendItem}>
-            <View style={styles.primaryLegendSwatch} />
+            <View style={[styles.primaryLegendSwatch, { backgroundColor: primarySeries }]} />
             <Text style={[styles.legendText, { color: theme.textTertiary }]}>
               {t('rain_hourly_primary_legend')}
             </Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.ensembleLegendSwatchOuter, {
-              borderColor: theme.isLight ? '#1C2431' : '#FFFFFF',
-            }]}>
-              <View style={styles.ensembleLegendSwatchInner} />
+            <View style={[styles.ensembleLegendSwatchOuter, { borderColor: ensembleSeries }]}>
+              <View style={[styles.ensembleLegendSwatchInner, { backgroundColor: primarySeries }]} />
             </View>
             <Text style={[styles.legendText, { color: theme.textTertiary }]}>
               {t('rain_hourly_ensemble_legend')}
@@ -266,7 +274,7 @@ export function RainProbabilityChart({
         {plotWidth > 0 ? (
           <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
             {scrubItem ? (
-              <Rect x={scrubLeft} y={0} width={columnWidth} height={CHART_HEIGHT} color={theme.isLight ? 'rgba(61,111,216,0.10)' : 'rgba(174,207,242,0.14)'} />
+              <Rect x={scrubLeft} y={0} width={columnWidth} height={CHART_HEIGHT} color={withAlpha(primarySeries, inkIsDark ? 0.10 : 0.14)} />
             ) : null}
             {slice.map((item, index) => (
               <RainBar
@@ -276,6 +284,7 @@ export function RainProbabilityChart({
                 chartHeight={CHART_HEIGHT}
                 index={index}
                 grow={grow}
+                colors={barColors}
               />
             ))}
             {ensembleRain.map((point, index) => point ? (
@@ -284,13 +293,13 @@ export function RainProbabilityChart({
                   cx={plotLeft + index * columnWidth + columnWidth / 2}
                   cy={CHART_HEIGHT - barHeightFor(point.probability)}
                   r={5.5}
-                  color={theme.isLight ? '#1C2431' : '#FFFFFF'}
+                  color={ensembleSeries}
                 />
                 <Circle
                   cx={plotLeft + index * columnWidth + columnWidth / 2}
                   cy={CHART_HEIGHT - barHeightFor(point.probability)}
-                  r={3.25}
-                  color="#F5A962"
+                  r={2.6}
+                  color={primarySeries}
                 />
               </React.Fragment>
             ) : null)}
@@ -321,13 +330,13 @@ export function RainProbabilityChart({
             style={[
               styles.peakChip,
               {
-                backgroundColor: '#3D6FD8',
+                backgroundColor: primarySeries,
                 left: plotLeft + peakIndex * columnWidth + columnWidth / 2 - 22,
                 top: CHART_HEIGHT - barHeightFor(peak.precipProbability) - 36,
               },
             ]}
           >
-            <Text style={styles.peakText}>{Math.round(peak.precipProbability)}%</Text>
+            <Text style={[styles.peakText, { color: onPrimarySeries }]}>{Math.round(peak.precipProbability)}%</Text>
           </View>
         ) : null}
       </View>
@@ -406,12 +415,14 @@ function RainBar({
   chartHeight,
   index,
   grow,
+  colors,
 }: {
   x: number;
   targetHeight: number;
   chartHeight: number;
   index: number;
   grow: SharedValue<number>;
+  colors: readonly [string, string];
 }) {
   const height = useDerivedValue(() => {
     // Each bar starts a little after the one before it.
@@ -421,7 +432,7 @@ function RainBar({
   const y = useDerivedValue(() => chartHeight - height.value);
   return (
     <RoundedRect x={x} y={y} width={BAR_WIDTH} height={height} r={5}>
-      <LinearGradient start={vec(0, 0)} end={vec(0, chartHeight)} colors={['#AECFF2', '#4A7DD8']} />
+      <LinearGradient start={vec(0, 0)} end={vec(0, chartHeight)} colors={[colors[0], colors[1]]} />
     </RoundedRect>
   );
 }
@@ -448,7 +459,6 @@ const styles = StyleSheet.create({
     width: 10,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: '#4A7DD8',
   },
   ensembleLegendSwatchOuter: {
     width: 12,
@@ -462,7 +472,6 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#F5A962',
   },
   chartArea: {
     marginTop: 4,
@@ -512,7 +521,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   peakText: {
-    color: '#FFFFFF',
     fontSize: 12,
     fontFamily: F.bold,
   },

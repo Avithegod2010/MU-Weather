@@ -66,19 +66,15 @@ function isValidPalette(palette: MaterialYouPalette): boolean {
 
 function compute(): MaterialYouPalette | null {
   const materialYou = loadModule();
-  if (!materialYou) {
-    console.log('[materialYou] native module unavailable - Material You theme uses the static seed palette');
-    return null;
-  }
+  // Unavailable native module (Expo Go / unsupported device), an invalid
+  // palette and a native throw all mean the same thing to the caller: use the
+  // static seed gradient. No logging: this runs during theme resolution and
+  // must stay silent in production.
+  if (!materialYou) return null;
   try {
     const palette = materialYou.getMaterialYouPalette(FALLBACK_SEED, 'TONAL_SPOT');
-    if (!isValidPalette(palette)) {
-      console.log('[materialYou] palette failed validation - Material You theme uses the static seed palette');
-      return null;
-    }
-    return palette;
-  } catch (error) {
-    console.log('[materialYou] palette resolution failed - Material You theme uses the static seed palette', error);
+    return isValidPalette(palette) ? palette : null;
+  } catch {
     return null;
   }
 }
@@ -110,8 +106,7 @@ export function refreshMaterialYouPalette(): MaterialYouPalette | null {
     const next = compute();
     if (next !== null || cached == null) cached = next;
     return next;
-  } catch (error) {
-    console.log('[materialYou] palette refresh failed - keeping the previous palette', error);
+  } catch {
     return cached ?? null;
   }
 }

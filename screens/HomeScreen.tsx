@@ -4,6 +4,7 @@ import { F } from '../theme/typography';
 import {
   ActivityIndicator,
   AppState,
+  BackHandler,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -35,7 +36,6 @@ import { haptics } from '../utils/haptics';
 import {
   ChevronDown,
   Search as SearchIcon,
-  Map as MapIcon,
   MapPin,
   Bell,
   Settings as SettingsIcon,
@@ -76,10 +76,17 @@ import { TileDetailScreen, type TopicKey } from '../components/TileDetailScreen'
 import { DayDetailScreen } from '../components/DayDetailScreen';
 import { HistoricalExplorerScreen } from '../components/HistoricalExplorerScreen';
 import { FEATURES } from '../config/features';
+import {
+  effectiveDetailOrder,
+  effectiveHiddenTiles,
+  effectiveSectionOrder,
+} from '../config/appModes';
 import { applyHomeBackground } from '../config/backgrounds';
 import { applyColorTheme } from '../config/colorThemes';
 import { resolveMaterialYouPalette, refreshMaterialYouPalette, type MaterialYouPalette } from '../utils/materialYou';
 import { applyDensity } from '../theme/palettes';
+import { seriesColor, skyInk } from '../theme/tokens';
+import { buildMaterial3Roles } from '../theme/material3';
 import { getSnarkComment } from '../utils/snark';
 import { AnimatedBackground } from '../components/AnimatedBackground';
 import { CurrentWeather } from '../components/CurrentWeather';
@@ -94,7 +101,6 @@ import { computeHighlights } from '../utils/highlights';
 import { weekendVerdict } from '../utils/weekendScore';
 import { Reveal, ScrollYProvider } from '../components/Reveal';
 import { ChapterHeader } from '../components/ChapterHeader';
-import { HeaderBackdrop } from '../components/HeaderBackdrop';
 import { Surface } from '../components/Surface';
 import { SkeletonDashboard } from '../components/Skeleton';
 import { ErrorState } from '../components/ErrorState';
@@ -114,10 +120,14 @@ import { useForecastCalibration } from '../hooks/useForecastCalibration';
 import { AlertsScreen } from './AlertsScreen';
 import { useAlerts } from '../hooks/useAlerts';
 import { useSettings } from '../hooks/useSettings';
+import { useResponsive } from '../hooks/useResponsive';
 import { useProviderStatus } from '../hooks/useProviderStatus';
 import { useYearAgo } from '../hooks/useYearAgo';
 import { useDigest } from '../hooks/useDigest';
 import { registerDigestReadAction, setSpokenDigestSource } from '../utils/spokenDigest';
+import { writeQuickSettingsTile } from '../utils/quickSettingsTile';
+import { writeWidgetWallpaperStops } from '../utils/widgetPreferences';
+import { usePersistentWeather } from '../hooks/usePersistentWeather';
 import { formatTemp } from '../utils/format';
 import { useGoldenHour } from '../hooks/useGoldenHour';
 import { useRainAlert } from '../hooks/useRainAlert';
@@ -131,6 +141,7 @@ import { useYearDays } from '../hooks/useYearDays';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { useAppUpdate } from '../hooks/useAppUpdate';
 import { OnboardingFlow } from '../components/OnboardingFlow';
+import { ModePrompt } from '../components/ModePrompt';
 import { DashboardEditor } from '../components/DashboardEditor';
 import {
   CHAPTER_TITLE_KEYS,
@@ -145,7 +156,6 @@ import { OnThisDayCard } from '../components/OnThisDayCard';
 import { WarningsCard } from '../components/WarningsCard';
 import { USWarningsCard } from '../components/USWarningsCard';
 import { CanadaWarningsCard } from '../components/CanadaWarningsCard';
-import { ProviderStatusCard } from '../components/ProviderStatusCard';
 import { SettingsSheet } from '../components/SettingsSheet';
 import { useWeather } from '../hooks/useWeather';
 import { useFavorites } from '../hooks/useFavorites';
@@ -174,7 +184,13 @@ function forecastLocalIso(epoch: number, utcOffsetSeconds: number): string {
   return new Date(epoch + utcOffsetSeconds * 1000).toISOString().slice(0, 16);
 }
 
-export function HomeScreen() {
+export interface HomeScreenProps {
+  /** Called once, when there is real content on screen. The launch screen waits
+   *  for this so it can hand over to the feed instead of to a spinner. */
+  onReady?: () => void;
+}
+
+export function HomeScreen({ onReady }: HomeScreenProps = {}) {
   const insets = useSafeAreaInsets();
   const [planningNow, setPlanningNow] = useState(() => Date.now());
   useEffect(() => {
@@ -206,7 +222,9 @@ export function HomeScreen() {
   const favoritesState = useFavorites();
   // Settings must be read before the weather hook: its refresh cadence and
   // low-data switch are passed down, so a settings change re-arms the timer.
-  const { settings, updateSettings } = useSettings();
+  const { settings, updateSettings, ready: settingsReady } = useSettings();
+  // Window size class drives the content cap (and later the grid columns).
+  const responsive = useResponsive();
   const weather = useWeather(
     active,
     settings.weatherRefreshMinutes,
@@ -231,6 +249,16 @@ export function HomeScreen() {
   // Owned here rather than in the settings sheet so the launch check can run
   // even if the person never opens settings.
   const appUpdate = useAppUpdate(settings.autoUpdateCheck);
+  // Hand-over to the launch screen: only when the feed (or the empty state) is
+  // actually rendered, so the splash never gives way to a spinner.
+  const readyReported = useRef(false);
+  useEffect(() => {
+    if (readyReported.current || !onReady) return;
+    if (!bootstrapped) return;
+    if (weather.status === 'loading' && !weather.data && !weather.errorMessage) return;
+    readyReported.current = true;
+    onReady();
+  }, [bootstrapped, weather.status, weather.data, weather.errorMessage, onReady]);
   const weatherThemeResult = useWeatherTheme(weather.data, settings.themeMode, settings.styleMode);
   // Resolve once per session; null (Expo Go etc.) makes the theme fall back to
   // the static Material You gradient. Module-level memoized singleton.
@@ -323,31 +351,78 @@ export function HomeScreen() {
     const subscription = Linking.addEventListener('url', (event) => openShortcut(event.url));
     return () => subscription.remove();
   }, []);
+  // Android back must dismiss the topmost overlay instead of leaving the app.
+  // The manifest predictive-back flag stays OFF on purpose: react-native 0.86
+  // never delivers JS back events on API 33-35 when it is on (issue #58407), so
+  // HardwareBackPress is the only path that works everywhere. The settings sheet
+  // registers its own listener while it is open, so back first returns from a
+  // sub-view to the main list before this handler closes the sheet.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (settingsOpen) { setSettingsOpen(false); return true; }
+      if (dashboardOpen) { setDashboardOpen(false); return true; }
+      if (alertsOpen) { setAlertsOpen(false); return true; }
+      if (modelsOpen) { setModelsOpen(false); return true; }
+      if (compareOpen) { setCompareOpen(false); return true; }
+      if (radarOpen) { setRadarOpen(false); return true; }
+      if (mapOpen) { setMapOpen(false); return true; }
+      if (detailTopic) { setDetailTopic(null); return true; }
+      if (dayDetail) { setDayDetail(null); return true; }
+      if (historyOpen) { setHistoryOpen(false); return true; }
+      if (favoritesOpen) { setFavoritesOpen(false); return true; }
+      if (searchOpen) { setSearchOpen(false); return true; }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [
+    settingsOpen,
+    dashboardOpen,
+    alertsOpen,
+    modelsOpen,
+    compareOpen,
+    radarOpen,
+    mapOpen,
+    detailTopic,
+    dayDetail,
+    historyOpen,
+    favoritesOpen,
+    searchOpen,
+  ]);
   // The condition drives the optional weather-tinted accent below, so it has to
   // be read before the theme memo.
   const { condition, conditionLabel } = weatherThemeResult;
-  const theme = useMemo(
-    () =>
-      applyWeatherAccent(
-        applyDensity(
-          applyColorTheme(
-            applyHomeBackground(
-              weatherThemeResult.theme,
-              settings.homeBackground,
-              settings.styleMode,
-            ),
-            settings.colorTheme,
+  const theme = useMemo(() => {
+    const base = applyWeatherAccent(
+      applyDensity(
+        applyColorTheme(
+          applyHomeBackground(
+            weatherThemeResult.theme,
+            settings.homeBackground,
             settings.styleMode,
-            materialYouPalette,
           ),
-          settings.layoutDensity,
+          settings.colorTheme,
+          settings.styleMode,
+          materialYouPalette,
         ),
-        // Material You is deliberately left alone: the wallpaper palette is
-        // already dynamic and stays authoritative there.
-        settings.weatherAccentEnabled && settings.colorTheme !== 'materialyou',
-        condition,
+        settings.layoutDensity,
       ),
-    [
+      // Material You is deliberately left alone: the wallpaper palette is
+      // already dynamic and stays authoritative there.
+      settings.weatherAccentEnabled && settings.colorTheme !== 'materialyou',
+      condition,
+    );
+    // Material 3 semantic roles ride along on the theme so every surface can
+    // read one vocabulary. Wallpaper tones win when the Material You theme is
+    // active; otherwise the roles are derived from MU's own navy palette.
+    return {
+      ...base,
+      m3: buildMaterial3Roles(
+        base,
+        settings.colorTheme === 'materialyou' ? materialYouPalette : null,
+        base.isLight,
+      ),
+    };
+  }, [
       weatherThemeResult.theme,
       settings.homeBackground,
       settings.colorTheme,
@@ -358,6 +433,9 @@ export function HomeScreen() {
       materialYouPalette,
     ],
   );
+  // The resolved ink (not the sky) decides what sits ON the sky's tinted
+  // surfaces: alert banners, chart series and the pull-to-refresh spinner.
+  const inkIsDark = theme.inkIsDark ?? theme.isLight;
   const alertState = useAlerts(
     weather.data,
     FEATURES.backgroundAlerts && settings.backgroundAlerts,
@@ -448,6 +526,31 @@ export function HomeScreen() {
       rain: today ? `${Math.round(today.precipProbabilityMax)}%` : undefined,
     });
   }, [weather.data, active, conditionLabel, settings.tempUnit]);
+  // Quick Settings tile: keep the small JSON cache current. The native TileService
+  // reads it on the next listening window; nothing runs while the shade is closed.
+  useEffect(() => {
+    if (!settings.quickSettingsTileEnabled || !weather.data) return;
+    void writeQuickSettingsTile(weather.data, { unit: settings.tempUnit });
+  }, [settings.quickSettingsTileEnabled, settings.tempUnit, weather.data]);
+  // Optional ongoing current-conditions notification. Updated in place on every
+  // refresh; no foreground service and no repeating trigger.
+  usePersistentWeather({
+    enabled: settings.persistentWeatherEnabled && weather.data !== null,
+    title: 'MU Weather',
+    body: weather.data
+      ? `${formatTemp(weather.data.current.temperature)} · ${conditionLabel}`
+      : '',
+  });
+  // Widgets run headlessly and cannot call the native Material You module, so
+  // cache two concrete wallpaper tones for the widget task. Falling back to the
+  // live gradient keeps them matched to the sky when no palette exists.
+  useEffect(() => {
+    const neutral = materialYouPalette?.system_neutral1;
+    void writeWidgetWallpaperStops(
+      neutral?.[9] ?? theme.gradient[0],
+      neutral?.[10] ?? theme.gradient[1],
+    );
+  }, [materialYouPalette, theme.gradient]);
   const calendarWeather = useCalendarWeather(
     FEATURES.calendarWeather && calendarEnabled,
     weather.data?.daily ?? [],
@@ -475,7 +578,13 @@ export function HomeScreen() {
     () => computeNowcast(weather.data?.minutely ?? []),
     [weather.data],
   );
-  const showSection = (key: string) => isCardVisible(settings.hiddenTiles ?? [], key);
+  const appMode = settings.appMode ?? 'advanced';
+  const isSimpleMode = appMode === 'simple';
+  const effectiveHidden = useMemo(
+    () => effectiveHiddenTiles(appMode, settings.hiddenTiles ?? []),
+    [appMode, settings.hiddenTiles],
+  );
+  const showSection = (key: string) => isCardVisible(effectiveHidden, key);
   const highlights = useMemo(
     () => (weather.data ? computeHighlights(weather.data, nowcast) : []),
     [weather.data, nowcast],
@@ -604,12 +713,14 @@ export function HomeScreen() {
    * The only place that asks for location permission. Returns a reason instead
    * of throwing so the setup flow can say what happened.
    */
-  const useDeviceLocation = useCallback(async (): Promise<{
+  const requestDeviceLocation = useCallback(async (): Promise<{
     ok: boolean;
     reason?: 'denied' | 'failed';
   }> => {
     try {
-      const current = await getCurrentLocation();
+      // Tag the source so the header and saved-places sheet can distinguish an
+      // automatic device fix from a city the person picked.
+      const current: GeoLocation = { ...(await getCurrentLocation()), source: 'device' };
       setActive(current);
       void saveLastLocation(current);
       setLocationError(null);
@@ -625,8 +736,9 @@ export function HomeScreen() {
 
   const selectLocation = useCallback((location: GeoLocation) => {
     haptics.medium();
-    setActive(location);
-    void saveLastLocation(location);
+    const saved: GeoLocation = { ...location, source: 'saved' };
+    setActive(saved);
+    void saveLastLocation(saved);
     setSearchOpen(false);
     setFavoritesOpen(false);
   }, []);
@@ -642,7 +754,7 @@ export function HomeScreen() {
   // dashboard editor and the home screen cannot drift apart. A chapter heading
   // is emitted wherever the chapter *changes*, which keeps the headings honest
   // even when someone puts a "week" card above a "now" card.
-  const orderedSections = (settings.sectionOrder ?? []).filter(
+  const orderedSections = effectiveSectionOrder(appMode, settings.sectionOrder ?? []).filter(
     (id) => SECTION_AVAILABLE[id] && showSection(id),
   );
 
@@ -727,16 +839,14 @@ export function HomeScreen() {
                 />
               </Reveal>
             ) : null}
-            <Reveal delay={158}>
-              <ProviderStatusCard
-                theme={theme}
-                weather={data}
-                ensemble={ensemble}
-                officialWarnings={meteoAlarm}
-                secondaryProvider={providerCheck}
-                now={planningNow}
-              />
-            </Reveal>
+            {/*
+              The provider-freshness card used to sit here, above the fold and
+              un-hideable (its section is in ALWAYS_VISIBLE_SECTIONS). That spent
+              the most valuable screen space on internals and read like a debug
+              build. Provider health now lives in Settings → Data sources, and
+              the OfflineBanner already surfaces stale/failed data where it
+              matters.
+            */}
           </>
         );
 
@@ -931,54 +1041,19 @@ export function HomeScreen() {
     <View style={styles.root}>
       <AnimatedBackground
         gradient={theme.gradient}
-        particles={particles}
+        particles={isSimpleMode ? null : particles}
         condition={condition}
         isDay={weatherThemeResult.isDay}
         animated={settings.skyMotion}
+        calm={isSimpleMode}
+        wind={weather.data?.current.windSpeed ?? 0}
       />
       <StatusBar style={theme.isLight ? 'dark' : 'light'} />
 
       {active ? (
         <ScrollYProvider value={scrollY}>
-        <Animated.ScrollView
-          ref={scrollRef}
-          stickyHeaderIndices={[0]}
-          contentContainerStyle={[
-            styles.content,
-            theme.density === 'compact' && styles.contentCompact,
-            { paddingBottom: insets.bottom + 32 },
-          ]}
-          showsVerticalScrollIndicator={false}
-          onScroll={scrollHandler}
-          scrollEventThrottle={16}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
-                haptics.light();
-                weather.refresh();
-              }}
-              tintColor="#FFFFFF"
-              progressBackgroundColor="rgba(0,0,0,0.25)"
-            />
-          }
-        >
-          <View style={[styles.header, { paddingTop: insets.top + 8, marginHorizontal: -16, paddingHorizontal: 16 }]}>
-            <HeaderBackdrop color={theme.gradient[0]} />
-            <Surface theme={theme} style={styles.iconButton}>
-              <Pressable
-                onPress={() => {
-                  haptics.select();
-                  setMapOpen(true);
-                }}
-                style={({ pressed }) => [styles.iconButtonInner, pressed && { opacity: 0.6 }]}
-                accessibilityRole="button"
-                accessibilityLabel={t('a11y_open_map')}
-              >
-                <MapIcon size={20} color={theme.textPrimary} strokeWidth={2.2} />
-              </Pressable>
-            </Surface>
-
+        <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: insets.top + 8, paddingHorizontal: 16, zIndex: 20, elevation: 8 }}>
             <Surface theme={theme} style={styles.locationButton}>
               <Pressable
                 style={({ pressed }) => [styles.pillInner, pressed && { opacity: 0.7 }]}
@@ -987,9 +1062,19 @@ export function HomeScreen() {
                   setFavoritesOpen(true);
                 }}
                 accessibilityRole="button"
-                accessibilityLabel={active.name}
+                // Distinguish an automatic device fix from a saved city for
+                // screen readers as well as visually (the icon differs).
+                accessibilityLabel={
+                  active.source === 'device'
+                    ? `${t('my_location')}: ${active.name}`
+                    : `${active.name}. ${t('fav_title')}`
+                }
               >
-                <MapPin size={15} color={theme.textSecondary} strokeWidth={2.4} />
+                {active.source === 'device' ? (
+                  <LocateFixed size={15} color={theme.textSecondary} strokeWidth={2.4} />
+                ) : (
+                  <MapPin size={15} color={theme.textSecondary} strokeWidth={2.4} />
+                )}
                 <Text style={[styles.locationButtonText, { color: theme.textPrimary }]} numberOfLines={1}>
                   {active.name}
                 </Text>
@@ -1004,7 +1089,11 @@ export function HomeScreen() {
                     haptics.select();
                     setAlertsOpen(true);
                   }}
-                  style={({ pressed }) => [styles.iconButtonInner, pressed && { opacity: 0.6 }]}
+                  // 38dp visual target with an 8dp slop: the visible chrome stays
+                // compact so the city name has room, while the touch area still
+                // clears the 48dp floor.
+                hitSlop={8}
+                style={({ pressed }) => [styles.iconButtonInner, pressed && { opacity: 0.6 }]}
                   accessibilityRole="button"
                   accessibilityLabel={t('a11y_open_alerts')}
                 >
@@ -1017,7 +1106,11 @@ export function HomeScreen() {
                     haptics.select();
                     setSearchOpen(true);
                   }}
-                  style={({ pressed }) => [styles.iconButtonInner, pressed && { opacity: 0.6 }]}
+                  // 38dp visual target with an 8dp slop: the visible chrome stays
+                // compact so the city name has room, while the touch area still
+                // clears the 48dp floor.
+                hitSlop={8}
+                style={({ pressed }) => [styles.iconButtonInner, pressed && { opacity: 0.6 }]}
                   accessibilityRole="button"
                   accessibilityLabel={t('a11y_open_search')}
                 >
@@ -1030,7 +1123,11 @@ export function HomeScreen() {
                     haptics.select();
                     setSettingsOpen(true);
                   }}
-                  style={({ pressed }) => [styles.iconButtonInner, pressed && { opacity: 0.6 }]}
+                  // 38dp visual target with an 8dp slop: the visible chrome stays
+                // compact so the city name has room, while the touch area still
+                // clears the 48dp floor.
+                hitSlop={8}
+                style={({ pressed }) => [styles.iconButtonInner, pressed && { opacity: 0.6 }]}
                   accessibilityRole="button"
                   accessibilityLabel={t('a11y_open_settings')}
                 >
@@ -1039,6 +1136,38 @@ export function HomeScreen() {
               </Surface>
             </View>
           </View>
+
+        <Animated.ScrollView
+          ref={scrollRef}
+          contentContainerStyle={[
+            styles.content,
+            theme.density === 'compact' && styles.contentCompact,
+            // Tablets and landscape use the width instead of stretching a phone
+            // column: cap the readable column and centre it.
+            {
+              maxWidth: responsive.contentMaxWidth,
+              width: '100%',
+              alignSelf: 'center',
+              paddingBottom: insets.bottom + 32,
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                haptics.light();
+                weather.refresh();
+              }}
+              // Ink, not a hardcoded white: the spinner sits on whatever sky the
+              // condition produces, and the platform pill needs no tint of ours.
+              tintColor={theme.textPrimary}
+              colors={[theme.textPrimary]}
+            />
+          }
+        >
 
           <OfflineBanner
             theme={theme}
@@ -1089,14 +1218,26 @@ export function HomeScreen() {
                         style={({ pressed }) => [
                           styles.alertBanner,
                           {
+                            // A solid severity surface: white text on a 24–28%
+                            // tint measured ~1.5:1 over the sky. The fill flips
+                            // with the ink so `textPrimary` always sits on it,
+                            // and the red/yellow reading is kept.
                             backgroundColor:
                               alert.severity === 'severe'
-                                ? 'rgba(224,92,92,0.28)'
-                                : 'rgba(232,208,90,0.24)',
+                                ? inkIsDark
+                                  ? '#F3C3C0'
+                                  : '#4E1A1A'
+                                : inkIsDark
+                                  ? '#F3E4AE'
+                                  : '#453D18',
                             borderColor:
                               alert.severity === 'severe'
-                                ? 'rgba(224,92,92,0.45)'
-                                : 'rgba(232,208,90,0.4)',
+                                ? inkIsDark
+                                  ? 'rgba(150,45,45,0.55)'
+                                  : 'rgba(255,180,175,0.55)'
+                                : inkIsDark
+                                  ? 'rgba(140,112,15,0.55)'
+                                  : 'rgba(245,222,122,0.55)',
                           },
                           pressed && { opacity: 0.8 },
                         ]}
@@ -1105,12 +1246,18 @@ export function HomeScreen() {
                       >
                         <TriangleAlert
                           size={17}
-                          color={alert.severity === 'severe' ? '#FFB4B0' : '#F5DE7A'}
+                          color={
+                            alert.severity === 'severe'
+                              ? seriesColor('negative', theme)
+                              : seriesColor('warning', theme)
+                          }
                           strokeWidth={2.2}
                         />
                         <View style={styles.alertTexts}>
-                          <Text style={styles.alertTitle}>{alert.title}</Text>
-                          <Text style={styles.alertMessage}>{alert.message}</Text>
+                          <Text style={[styles.alertTitle, { color: theme.textPrimary }]}>{alert.title}</Text>
+                          <Text style={[styles.alertMessage, { color: theme.textSecondary }]} numberOfLines={2}>
+                            {alert.message}
+                          </Text>
                         </View>
                       </Pressable>
                     ))}
@@ -1136,14 +1283,15 @@ export function HomeScreen() {
               {/* ── bot2: aurora + alerts + wear ── */}
               {wearLine ? (
                 <Reveal delay={20}>
-                  <Text style={[styles.wearLine, { color: theme.textSecondary }]}>
+                  <Text style={[styles.wearLine, { color: theme.textSecondary }, skyInk(theme)]}>
                     {wearLine.text}
                   </Text>
                 </Reveal>
               ) : null}
 
               {/* Direct shortcut to personalization, so it is reachable without
-                  hunting through Settings. */}
+                  hunting through Settings. Simple mode has a fixed essentials dashboard. */}
+              {!isSimpleMode ? (
               <Reveal delay={30}>
                 <Pressable
                   onPress={() => {
@@ -1166,6 +1314,7 @@ export function HomeScreen() {
                   </Text>
                 </Pressable>
               </Reveal>
+              ) : null}
 
               {orderedSections.map((id, index) => {
                 const chapter = SECTION_CHAPTER[id];
@@ -1228,8 +1377,8 @@ export function HomeScreen() {
                   hourly={weather.data.hourly}
                   hourlyAll={weather.data.hourlyAll}
                   elevation={weather.data.elevation}
-                  hiddenTiles={settings.hiddenTiles}
-                  detailOrder={settings.detailOrder}
+                  hiddenTiles={effectiveHidden}
+                  detailOrder={effectiveDetailOrder(appMode, settings.detailOrder)}
                   onOpenTopic={
                     FEATURES.tileDetails
                       ? (topic) => {
@@ -1243,7 +1392,7 @@ export function HomeScreen() {
 
               <Reveal delay={100}>
                 <View style={styles.footerRow}>
-                  <Text style={[styles.credit, { color: theme.textTertiary }]}>
+                  <Text style={[styles.credit, { color: theme.textTertiary }, skyInk(theme)]}>
                     {t('home_updated').replace(
                       '{time}',
                       new Date(weather.data.fetchedAt).toLocaleTimeString(getLanguage(), {
@@ -1260,6 +1409,7 @@ export function HomeScreen() {
             <SkeletonDashboard theme={theme} />
           )}
         </Animated.ScrollView>
+        </View>
         </ScrollYProvider>
       ) : (
         <View style={[styles.noLocation, { paddingTop: insets.top + 24 }]}>
@@ -1289,7 +1439,7 @@ export function HomeScreen() {
           <Pressable
             onPress={() => {
               haptics.light();
-              void useDeviceLocation();
+              void requestDeviceLocation();
             }}
             accessibilityRole="button"
             accessibilityLabel={t('ob2_loc_device')}
@@ -1312,6 +1462,9 @@ export function HomeScreen() {
           data={weather.data}
           conditionLabel={conditionLabel}
           cardRef={shareCardRef}
+          variant={settings.shareVariant}
+          style={settings.shareStyle}
+          includeCity={settings.shareIncludeCity}
         />
       ) : null}
 
@@ -1321,7 +1474,7 @@ export function HomeScreen() {
         onClose={() => setSettingsOpen(false)}
         settings={settings}
         onUpdate={updateSettings}
-        ready
+        ready={settingsReady}
         providerCheck={providerCheck}
         primaryTemp={weather.data?.current.temperature ?? null}
         lastUpdated={weather.data?.fetchedAt ?? null}
@@ -1330,11 +1483,30 @@ export function HomeScreen() {
           setSettingsOpen(false);
           setDashboardOpen(true);
         }}
+        onOpenAlerts={() => {
+          setSettingsOpen(false);
+          setAlertsOpen(true);
+        }}
+        onOpenModelComparison={() => {
+          setSettingsOpen(false);
+          setModelsOpen(true);
+        }}
+        weather={weather.data}
+        ensemble={ensemble}
+        officialWarnings={meteoAlarm}
+        secondaryProvider={providerCheck}
         onRestartSetup={() => {
           setSettingsOpen(false);
           onboarding.restart();
         }}
         update={appUpdate}
+      />
+
+      <ModePrompt
+        theme={theme}
+        visible={onboarding.done === true && settingsReady && !settings.modePromptSeen}
+        onChoose={(mode) => updateSettings({ appMode: mode, modePromptSeen: true })}
+        onSkip={() => updateSettings({ modePromptSeen: true })}
       />
 
       <OnboardingFlow
@@ -1344,13 +1516,13 @@ export function HomeScreen() {
         onUpdate={updateSettings}
         onFinish={onboarding.complete}
         onPickLocation={selectLocation}
-        onUseDeviceLocation={useDeviceLocation}
+        onUseDeviceLocation={requestDeviceLocation}
         locationName={active?.name ?? null}
       />
 
       <DashboardEditor
         theme={theme}
-        visible={dashboardOpen}
+        visible={dashboardOpen && !isSimpleMode}
         onClose={() => setDashboardOpen(false)}
         state={{
           sectionOrder: settings.sectionOrder,
@@ -1419,6 +1591,18 @@ export function HomeScreen() {
         onCompare={() => {
           setFavoritesOpen(false);
           setCompareOpen(true);
+        }}
+        onAddCity={() => {
+          setFavoritesOpen(false);
+          setSearchOpen(true);
+        }}
+        onUseDeviceLocation={() => {
+          setFavoritesOpen(false);
+          void requestDeviceLocation();
+        }}
+        onOpenMap={() => {
+          setFavoritesOpen(false);
+          setMapOpen(true);
         }}
       />
 
@@ -1505,33 +1689,40 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
+    // The sticky header must paint above the feed: without a z-index the
+    // Android elevation of the cards can win and content shows through.
+    zIndex: 20,
+    elevation: 8,
   },
   locationButton: {
     flex: 1,
+    minWidth: 0,
     borderRadius: 999,
   },
   pillInner: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 6,
     paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
   },
   locationButtonText: {
     flex: 1,
+    minWidth: 0,
     fontSize: 15,
     fontFamily: F.semibold,
   },
   headerActions: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
+    flexShrink: 0,
   },
   iconButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
   },
   iconButtonInner: {
     flex: 1,
@@ -1571,12 +1762,10 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   alertTitle: {
-    color: '#FFFFFF',
     fontSize: 14,
     fontFamily: F.bold,
   },
   alertMessage: {
-    color: 'rgba(255,255,255,0.85)',
     fontSize: 12.5,
     lineHeight: 17,
   },

@@ -16,6 +16,7 @@ import {
   type KpHistory,
 } from '../utils/aurora';
 import type { AppTheme } from '../theme/palettes';
+import { seriesColor } from '../theme/tokens';
 
 interface AuroraCardProps {
   theme: AppTheme;
@@ -25,19 +26,22 @@ interface AuroraCardProps {
   extras?: AuroraExtras | null;
 }
 
-/** Kp → chip tint, green calm through red storm. */
-function kpColor(kp: number): string {
-  if (kp >= 7) return '#E85F5F';
-  if (kp >= 5) return '#F0964E';
-  if (kp >= 3.5) return '#EFC25C';
-  return '#5BC98C';
+/**
+ * Kp → status colour, quiet green through storm red (theme/tokens.ts).
+ * The old four-way ramp collapsed to three: `kpColor` also colours 11.5 px chip
+ * text, and only the text-grade status tokens clear 4.5:1 there.
+ */
+function kpColor(kp: number, theme: AppTheme): string {
+  if (kp >= 7) return seriesColor('negative', theme);
+  if (kp >= 3.5) return seriesColor('warning', theme);
+  return seriesColor('positive', theme);
 }
 
 /** Bz tint: southward (negative) helps aurora; strongly southward stands out. */
-function bzColor(bz: number): string {
-  if (bz < -5) return '#E85F5F';
-  if (bz < 0) return '#F0964E';
-  return '#5BC98C';
+function bzColor(bz: number, theme: AppTheme): string {
+  if (bz < -5) return seriesColor('negative', theme);
+  if (bz < 0) return seriesColor('warning', theme);
+  return seriesColor('positive', theme);
 }
 
 const SPARK_HEIGHT = 56;
@@ -64,7 +68,7 @@ function KpSparkline({ theme, history }: { theme: AppTheme; history: KpHistory }
     y: scaleY(value, 0, 9, SPARK_PADDING, SPARK_HEIGHT - SPARK_PADDING),
   }));
   const peakIndex = values.indexOf(Math.max(...values));
-  const dotFill = theme.isLight ? '#FFFFFF' : '#F6F9FD';
+  const dotFill = theme.textPrimary;
 
   if (width <= 0) {
     return <View style={styles.sparkSlot} onLayout={onLayout} />;
@@ -76,7 +80,7 @@ function KpSparkline({ theme, history }: { theme: AppTheme; history: KpHistory }
         theme={theme}
         width={width}
         height={SPARK_HEIGHT}
-        series={[{ color: '#EFC25C', points, markers: [peakIndex] }]}
+        series={[{ color: seriesColor('uv', theme), points, markers: [peakIndex] }]}
         columns={[]}
         dotFill={dotFill}
         dataKey={`aurora|${values.join(',')}|${width}`}
@@ -116,12 +120,12 @@ export function AuroraCard({ theme, forecast, latitude, extras }: AuroraCardProp
     <Card theme={theme} title={t('card_aurora')} icon={Star}>
       <View style={styles.heroRow}>
         <View>
-          <Text style={[styles.kpValue, { color: kpColor(nowKp) }]}>{nowKp.toFixed(1)}</Text>
+          <Text style={[styles.kpValue, { color: kpColor(nowKp, theme) }]}>{nowKp.toFixed(1)}</Text>
           <Text style={[styles.kpLabel, { color: theme.textSecondary }]}>{t('aurora_now')}</Text>
         </View>
         <View style={styles.chanceWrap}>
           <View style={[styles.chip, { backgroundColor: theme.chipBg }]}>
-            <View style={[styles.dot, { backgroundColor: kpColor(kpMax) }]} />
+            <View style={[styles.dot, { backgroundColor: kpColor(kpMax, theme) }]} />
             <Text style={[styles.chipText, { color: theme.textPrimary }]}>{chanceLabel}</Text>
           </View>
           <Text style={[styles.source, { color: theme.textTertiary }]}>{t('aurora_source')}</Text>
@@ -133,7 +137,7 @@ export function AuroraCard({ theme, forecast, latitude, extras }: AuroraCardProp
             {t('aurora_wind').replace('{n}', String(Math.round(extras.wind.speed)))}
           </Text>
           {extras.wind.bz !== null ? (
-            <Text style={[styles.swText, { color: bzColor(extras.wind.bz) }]}>
+            <Text style={[styles.swText, { color: bzColor(extras.wind.bz, theme) }]}>
               {t('aurora_bz').replace('{n}', String(Math.round(extras.wind.bz)))}
               {extras.wind.bz < -5 ? ` · ${t('aurora_bz_south')}` : ''}
             </Text>
@@ -160,7 +164,7 @@ export function AuroraCard({ theme, forecast, latitude, extras }: AuroraCardProp
               <Text style={[styles.time, { color: theme.textSecondary }]}>{formatHourLabel(point.time, false)}</Text>
               <Text style={[styles.kp, { color: theme.textPrimary }]}>{point.kp.toFixed(1)}</Text>
               <View style={[styles.gChip, { backgroundColor: theme.chipBg }]}>
-                <Text style={[styles.gText, { color: kpColor(point.kp) }]}>{scale ?? '—'}</Text>
+                <Text style={[styles.gText, { color: kpColor(point.kp, theme) }]}>{scale ?? '—'}</Text>
               </View>
             </View>
           );

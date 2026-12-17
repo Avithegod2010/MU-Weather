@@ -1,5 +1,10 @@
 import * as Speech from 'expo-speech';
-import { getLanguage, t, type LanguageKey } from './i18n';
+import { getLanguage, type LanguageKey } from './i18n';
+import { pickVoiceForLanguage } from './speechVoice';
+
+export { pickVoiceForLanguage } from './speechVoice';
+export { buildSpokenForecast } from './spokenForecast';
+export type { SpokenForecastParts } from './spokenForecast';
 
 /** BCP-47 voice for every app language. */
 export const LANGUAGE_TO_SPEECH: Record<LanguageKey, string> = {
@@ -21,67 +26,75 @@ export const LANGUAGE_TO_SPEECH: Record<LanguageKey, string> = {
   ru: 'ru-RU',
 };
 
-export interface SpokenForecastParts {
-  city: string;
-  condition: string;
-  temperature: string;
-  feelsLike: string;
-  high?: string;
-  low?: string;
-  rain?: string;
-}
-
 export interface SpeechCallbacks {
   onDone?: () => void;
   onStopped?: () => void;
   onError?: () => void;
+  /**
+   * Called instead of speaking when the device has TTS voices but none of them
+   * matches the app language. Silence is better than reading Russian text with
+   * an unrelated (e.g. Chinese) voice.
+   */
+  onNoVoice?: () => void;
 }
 
-/** Replace every `{token}` placeholder. split/join avoids `$` pattern pitfalls in values. */
-function fill(template: string, values: Record<string, string>): string {
-  let out = template;
-  for (const [token, value] of Object.entries(values)) {
-    out = out.split(`{${token}}`).join(value);
-  }
-  return out;
-}
+/** Voice listing is stable for the session; cache it (including a failed call). */
+let voicesPromise: Promise<ReadonlyArray<Speech.Voice>> | null = null;
 
-/** Compose the spoken forecast sentence from translated templates. */
-export function buildSpokenForecast(parts: SpokenForecastParts): string {
-  let spoken = fill(t('speech_text'), {
-    city: parts.city,
-    condition: parts.condition,
-    temp: parts.temperature,
-    feels: parts.feelsLike,
-  });
-  if (parts.high !== undefined && parts.low !== undefined) {
-    spoken += ` ${fill(t('speech_hilo'), { high: parts.high, low: parts.low })}`;
+function availableVoices(): Promise<ReadonlyArray<Speech.Voice>> {
+  if (voicesPromise === null) {
+    voicesPromise = Speech.getAvailableVoicesAsync().catch(() => []);
   }
-  if (parts.rain !== undefined) {
-    spoken += ` ${fill(t('speech_rain'), { rain: parts.rain })}`;
-  }
-  return spoken;
+  return voicesPromise;
 }
 
 /**
  * Speak the forecast aloud in the active app language.
- * Replaces any ongoing speech (expo-speech would otherwise queue).
- * Safe on devices without a TTS engine — failures are swallowed.
+ *
+ * The language hint alone is not enough on Android: when the requested voice is
+ * not installed the engine can fall back to the device default (often a voice
+ * for a different language). So the installed voices are checked first and the
+ * matching one is selected explicitly. If the device lists voices but none match
+ * the app language, `onNoVoice` fires and nothing is spoken.
+ *
+ * Replaces any ongoing speech (expo-speech would otherwise queue). Safe on
+ * devices without a TTS engine - failures are swallowed.
  */
 export function speakForecast(text: string, callbacks: SpeechCallbacks = {}): void {
-  const { onDone, onStopped, onError } = callbacks;
-  try {
-    void Speech.stop().catch(() => {});
-    Speech.speak(text, {
-      language: LANGUAGE_TO_SPEECH[getLanguage()],
-      rate: 1.0,
-      onDone,
-      onStopped,
-      onError,
-    });
-  } catch {
-    // No TTS available on this device — stay silent rather than crash.
-  }
+  const { onDone, onStopped, onError, onNoVoice } = callbacks;
+  const target = LANGUAGE_TO_SPEECH[getLanguage()];
+
+  void (async () => {
+    let voice: string | undefined;
+    let voicesExist = false;
+    try {
+      const voices = await availableVoices();
+      voicesExist = voices.length > 0;
+      voice = pickVoiceForLanguage(voices, target);
+    } catch {
+      // Listing failed: fall back to the language hint below.
+    }
+
+    if (voicesExist && !voice) {
+      onNoVoice?.();
+      return;
+    }
+
+    try {
+      await Speech.stop().catch(() => {});
+      Speech.speak(text, {
+        language: target,
+        ...(voice ? { voice } : {}),
+        rate: 1.0,
+        onDone,
+        onStopped,
+        onError,
+      });
+    } catch {
+      // No TTS available on this device - stay silent rather than crash.
+      onError?.();
+    }
+  })();
 }
 
 /** Halt any ongoing forecast speech. Safe on devices without a TTS engine. */
@@ -89,6 +102,11 @@ export function stopForecastSpeech(): void {
   try {
     void Speech.stop().catch(() => {});
   } catch {
-    // No TTS available — nothing to stop.
+    // No TTS available - nothing to stop.
   }
+}
+
+/** Test-only reset so a cached empty voice list cannot leak between suites. */
+export function resetSpeechVoiceCache(): void {
+  voicesPromise = null;
 }

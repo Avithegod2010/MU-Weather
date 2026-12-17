@@ -17,7 +17,7 @@ import {
   Star,
   ChevronLeft,
   } from '../utils/uiIcons';
-import { Overlay } from './Overlay';
+import { Overlay, mutedTextInk, panelTextInk } from './Overlay';
 import { ErrorState } from './ErrorState';
 import { useGeocoding } from '../hooks/useGeocoding';
 import { haptics } from '../utils/haptics';
@@ -52,7 +52,9 @@ export function SearchOverlay({
   }, [visible]);
 
   const surfaceBg = theme.isLight ? 'rgba(20,28,44,0.06)' : 'rgba(255,255,255,0.08)';
-  const inputColor = theme.isLight ? '#1C2431' : '#FFFFFF';
+  const inputColor = panelTextInk(theme);
+  /** Row subtitles sit on the sheet panel, not on a weather card. */
+  const mutedInk = mutedTextInk(theme);
 
   const renderRow = (item: GeoLocation, showStar: boolean) => {
     const fav = isFavorite(item.id);
@@ -73,7 +75,7 @@ export function SearchOverlay({
             <Text style={[styles.rowTitle, { color: inputColor }]} numberOfLines={1}>
               {item.name}
             </Text>
-            <Text style={[styles.rowSubtitle, { color: theme.textTertiary }]} numberOfLines={1}>
+            <Text style={[styles.rowSubtitle, { color: mutedInk }]} numberOfLines={1}>
               {formatLocationSubtitle(item) || 'Coordinates location'}
             </Text>
           </View>
@@ -161,7 +163,7 @@ export function SearchOverlay({
             ListEmptyComponent={
               emptyQuery ? (
                 <View style={styles.favoritesSection}>
-                  <Text style={[styles.sectionLabel, { color: theme.textTertiary }]}>
+                  <Text style={[styles.sectionLabel, { color: mutedInk }]}>
                     {t('search_saved')}
                   </Text>
                   {favorites.map((fav) => (
@@ -198,7 +200,10 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
   },
   backButton: {
-    padding: 6,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   inputWrap: {
     flex: 1,
@@ -246,7 +251,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   starButton: {
-    padding: 6,
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   favoritesSection: {
     paddingTop: 8,
@@ -254,9 +262,10 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   sectionLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: F.bold,
     letterSpacing: 1.6,
+    textTransform: 'uppercase',
     paddingHorizontal: 14,
     marginBottom: 6,
   },

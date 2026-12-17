@@ -2,15 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import appJson from '../app.json';
 import { fetchLatestRelease, isNewerVersion, type UpdateInfo } from '../utils/appUpdate';
-import { downloadAndInstall } from '../utils/installUpdate';
+import { downloadUpdate, installDownloaded } from '../utils/installUpdate';
 
-/** In-app update state. `available` is the only state that offers an install. */
+/**
+ * In-app update state. `available` offers Download; `downloaded` offers Install.
+ * The installer itself always shows Android's own confirmation dialog.
+ */
 export type UpdateStatus =
   | { kind: 'idle' }
   | { kind: 'checking' }
   | { kind: 'current'; checkedAt: number }
   | { kind: 'available'; info: UpdateInfo }
   | { kind: 'downloading'; info: UpdateInfo; progress: number }
+  | { kind: 'downloaded'; info: UpdateInfo; uri: string }
   | { kind: 'error'; reason: 'offline' | 'http' | 'shape' | 'permission' | 'download' };
 
 const CHECK_STAMP_KEY = '@mu_weather/update_check_v1';
@@ -48,7 +52,9 @@ export interface AppUpdateState {
   currentVersion: string;
   /** Manual check, ignores the throttle. */
   check: () => Promise<void>;
-  /** Downloads and opens the system installer for the available update. */
+  /** Downloads the available update; does not install it. */
+  download: () => Promise<void>;
+  /** Opens the system installer for the downloaded update. */
   install: () => Promise<void>;
 }
 
@@ -89,32 +95,41 @@ export function useAppUpdate(autoCheck: boolean): AppUpdateState {
 
   const check = useCallback(() => runCheck(false), [runCheck]);
 
-  const install = useCallback(async () => {
+  const download = useCallback(async () => {
     if (status.kind !== 'available') return;
     const info = status.info;
     setStatus({ kind: 'downloading', info, progress: 0 });
-    const result = await downloadAndInstall(info, (progress) => {
+    const result = await downloadUpdate(info, (progress) => {
       const ratio =
         progress.total > 0 ? Math.min(1, progress.received / progress.total) : 0;
       setStatus({ kind: 'downloading', info, progress: ratio });
     });
     if (!result.ok) {
+      setStatus({ kind: 'error', reason: 'download' });
+      return;
+    }
+    setStatus({ kind: 'downloaded', info, uri: result.uri });
+  }, [status]);
+
+  const install = useCallback(async () => {
+    if (status.kind !== 'downloaded') return;
+    const { info, uri } = status;
+    const result = await installDownloaded(uri);
+    if (!result.ok) {
       setStatus({
         kind: 'error',
-        // Anything that is not the install-permission case is reported as a
-        // download failure; the row then offers the release page as a fallback.
         reason: result.reason === 'permission' ? 'permission' : 'download',
       });
       return;
     }
-    // The installer is now in front of the user; keep the offer visible so a
-    // cancelled install can be retried.
-    setStatus({ kind: 'available', info });
+    // Android's installer is now in front of the user. Keep the downloaded
+    // offer so a cancelled install can be retried.
+    setStatus({ kind: 'downloaded', info, uri });
   }, [status]);
 
   useEffect(() => {
     if (autoCheck) void runCheck(true);
   }, [autoCheck, runCheck]);
 
-  return { status, currentVersion: CURRENT_VERSION, check, install };
+  return { status, currentVersion: CURRENT_VERSION, check, download, install };
 }

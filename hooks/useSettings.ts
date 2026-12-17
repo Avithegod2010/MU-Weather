@@ -10,6 +10,7 @@ import {
   setBatterySaver,
   setLowDataMode,
   setWeatherRefreshMinutes,
+  setWidgetDynamicColor,
 } from '../utils/performanceSettings';
 import { normalizeAlarmSound } from '../utils/alarmSounds';
 import type { IconStyle } from '../utils/icons';
@@ -21,6 +22,7 @@ import type { ModelKey } from '../api/providers';
 import { setLanguage } from '../utils/i18n';
 import type { LanguageKey } from '../utils/i18n';
 import { LANGUAGES, resolveSystemLanguage } from '../utils/i18n';
+import { normalizeAppMode, type AppMode } from '../config/appModes';
 import {
   DEFAULT_DETAIL_ORDER,
   DEFAULT_SECTION_ORDER,
@@ -115,6 +117,10 @@ export interface AppSettings {
   detailOrder: DetailCardId[];
   /** Which preset the dashboard currently matches, or 'custom' after edits. */
   dashboardPreset: DashboardPresetSetting;
+  /** Experience mode: Simple keeps only the essentials; Advanced shows every card and tool. */
+  appMode: AppMode;
+  /** One-time Simple/Advanced chooser for people upgrading from an older build. */
+  modePromptSeen: boolean;
   /**
    * Use the device language whenever the app supports it. The explicit pick in
    * `language` stays authoritative when this is off.
@@ -136,6 +142,18 @@ export interface AppSettings {
   batterySaver: boolean;
   /** Opt-in: include the city and approximate coordinates in diagnostics exports. */
   diagnosticsIncludeLocation: boolean;
+  /** Advertise a Quick Settings tile and keep its cached label up to date. */
+  quickSettingsTileEnabled: boolean;
+  /** Optional ongoing notification with the current temperature and condition. */
+  persistentWeatherEnabled: boolean;
+  /** Default layout used by the weather share card. */
+  shareVariant: 'current' | 'daily' | 'metric';
+  /** Ink style used by the weather share card; 'auto' follows the colour theme. */
+  shareStyle: 'light' | 'dark' | 'auto';
+  /** City names are off by default so shared images carry no location by default. */
+  shareIncludeCity: boolean;
+  /** Feed the wallpaper-derived palette into widget colours where supported. */
+  widgetDynamicColor: boolean;
 }
 
 /** Allowed refresh intervals, shared with the Settings picker so they cannot drift. */
@@ -178,6 +196,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   detailOrder: [...DEFAULT_DETAIL_ORDER],
   /** Every card visible is what shipped before the presets existed. */
   dashboardPreset: 'advanced',
+  appMode: 'advanced',
+  modePromptSeen: false,
   languageFollowsSystem: false,
   autoUpdateCheck: false,
   lowDataMode: false,
@@ -185,6 +205,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   backgroundRefreshMinutes: 30,
   batterySaver: false,
   diagnosticsIncludeLocation: false,
+  quickSettingsTileEnabled: false,
+  persistentWeatherEnabled: false,
+  shareVariant: 'current',
+  shareStyle: 'auto',
+  shareIncludeCity: false,
+  widgetDynamicColor: true,
   /** Default comparison model shown first in the model-comparison screen — can be
    *  changed in Settings → "Model comparison". Does not affect the home forecast
    *  (that always uses the primary ECMWF model); only gates the comparison screen
@@ -245,6 +271,36 @@ function normalizePerformanceFields(
       DEFAULT_SETTINGS.diagnosticsIncludeLocation,
     );
   }
+  if (source.widgetDynamicColor !== undefined) {
+    target.widgetDynamicColor = normalizeFlag(
+      source.widgetDynamicColor,
+      DEFAULT_SETTINGS.widgetDynamicColor,
+    );
+  }
+  if (source.quickSettingsTileEnabled !== undefined) {
+    target.quickSettingsTileEnabled = normalizeFlag(
+      source.quickSettingsTileEnabled,
+      DEFAULT_SETTINGS.quickSettingsTileEnabled,
+    );
+  }
+  if (source.persistentWeatherEnabled !== undefined) {
+    target.persistentWeatherEnabled = normalizeFlag(
+      source.persistentWeatherEnabled,
+      DEFAULT_SETTINGS.persistentWeatherEnabled,
+    );
+  }
+  if (source.shareIncludeCity !== undefined) {
+    target.shareIncludeCity = normalizeFlag(
+      source.shareIncludeCity,
+      DEFAULT_SETTINGS.shareIncludeCity,
+    );
+  }
+  target.shareVariant = ['current', 'daily', 'metric'].includes(source.shareVariant ?? '')
+    ? (source.shareVariant as AppSettings['shareVariant'])
+    : DEFAULT_SETTINGS.shareVariant;
+  target.shareStyle = ['light', 'dark', 'auto'].includes(source.shareStyle ?? '')
+    ? (source.shareStyle as AppSettings['shareStyle'])
+    : DEFAULT_SETTINGS.shareStyle;
   return target;
 }
 
@@ -266,6 +322,7 @@ function applySideEffects(settings: AppSettings): void {
   setBatterySaver(settings.batterySaver);
   setLowDataMode(settings.lowDataMode);
   setWeatherRefreshMinutes(settings.weatherRefreshMinutes);
+  setWidgetDynamicColor(settings.widgetDynamicColor);
 }
 
 export function useSettings() {
@@ -298,6 +355,8 @@ export function useSettings() {
               sectionOrder: normalizeSectionOrder(saved.sectionOrder),
               detailOrder: normalizeDetailOrder(saved.detailOrder),
               hiddenTiles: normalizeHidden(saved.hiddenTiles),
+              appMode: normalizeAppMode(saved.appMode),
+              modePromptSeen: typeof saved.modePromptSeen === 'boolean' ? saved.modePromptSeen : false,
             };
             normalizePerformanceFields(saved, merged);
             // A stored preset label can go stale (a later release adds a card),

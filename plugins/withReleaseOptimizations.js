@@ -192,6 +192,9 @@ const PROGUARD_RULES = `# Managed by plugins/withReleaseOptimizations.js - regen
 # --- Skia: JNI native method names are derived from Java class names ---
 -keep class com.shopify.reactnative.skia.** { *; }
 
+# --- Quick Settings tile: instantiated by the system from the manifest ---
+-keep class com.avithegod.muweather.QuickSettingsTileService { *; }
+
 # --- react-native-android-widget: manifest / WorkManager instantiated classes ---
 -keep class com.reactnativeandroidwidget.** { *; }
 -keep class * extends com.reactnativeandroidwidget.RNWidgetProvider { *; }

@@ -1,14 +1,16 @@
 import { SlidingGroup, SlidingItem } from '../components/Sliding';
 import React, { useEffect, useState } from 'react';
 import { t } from '../utils/i18n';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {  } from '../utils/uiIcons';
+import { ChevronLeft } from '../utils/uiIcons';
 import { F } from '../theme/typography';
 import { WeatherIcon } from '../components/WeatherIcon';
 import { AnimatedBackground } from '../components/AnimatedBackground';
+import { ErrorState } from '../components/ErrorState';
 import { TwoCityComparePanel } from '../components/TwoCityComparePanel';
+import { screenCardSurface, readableTone } from '../components/Overlay';
 import { formatTemp, convertWind, windUnitLabel } from '../utils/format';
 import { describeWmo } from '../utils/wmo';
 import type { AppTheme } from '../theme/palettes';
@@ -33,8 +35,16 @@ type CompareTab = 'metrics' | 'two';
 const LABEL_WIDTH = 92;
 const COL_WIDTH = 104;
 
+/**
+ * What a metric's numbers mean, which decides its suffix and how it is ranked.
+ * Deriving the unit from the translated label (`label === 'Wind'`) broke in
+ * every language but English.
+ */
+type MetricKind = 'temperature' | 'percent' | 'speed' | 'index';
+
 interface Metric {
   label: string;
+  kind: MetricKind;
   value: (entry: ComparisonEntry) => string;
   rank: (entry: ComparisonEntry) => number | null;
   better: 'low' | 'high';
@@ -90,18 +100,21 @@ export function CompareScreen({ theme, visible, onClose, entries, status, favori
   const metrics: Metric[] = [
     {
       label: t('cmp_temp'),
+      kind: 'temperature',
       value: (entry) => (entry.data ? formatTemp(entry.data.current.temperature) : '--'),
       rank: (entry) => (entry.data ? entry.data.current.temperature : null),
       better: 'low',
     },
     {
       label: t('cmp_feels'),
+      kind: 'temperature',
       value: (entry) => (entry.data ? formatTemp(entry.data.current.apparentTemperature) : '--'),
       rank: (entry) => (entry.data ? entry.data.current.apparentTemperature : null),
       better: 'low',
     },
     {
       label: t('cmp_rain'),
+      kind: 'percent',
       value: (entry) => {
         if (!entry.data) return '--';
         const max = Math.max(...entry.data.hourly.slice(0, 12).map((h) => h.precipProbability), 0);
@@ -115,6 +128,7 @@ export function CompareScreen({ theme, visible, onClose, entries, status, favori
     },
     {
       label: t('cmp_wind'),
+      kind: 'speed',
       value: (entry) =>
         entry.data ? `${Math.round(convertWind(entry.data.current.windSpeed))}` : '--',
       rank: (entry) => (entry.data ? entry.data.current.windSpeed : null),
@@ -122,6 +136,7 @@ export function CompareScreen({ theme, visible, onClose, entries, status, favori
     },
     {
       label: t('cmp_aqi'),
+      kind: 'index',
       value: (entry) => {
         const aqi = entry.data?.aqi?.usAqi;
         return aqi === null || aqi === undefined ? '--' : String(Math.round(aqi));
@@ -143,6 +158,10 @@ export function CompareScreen({ theme, visible, onClose, entries, status, favori
     return ranked[0].index;
   });
 
+  /** "Better" is drawn as text, so the green must clear 4.5:1 on this card. */
+  const bestTone = readableTone('#5BC98C', [screenCardSurface(theme)]);
+  const speedSuffix = windUnitLabel();
+
   if (!visible) return null;
 
   return (
@@ -154,9 +173,21 @@ export function CompareScreen({ theme, visible, onClose, entries, status, favori
       <AnimatedBackground gradient={theme.gradient} />
 
       <View style={styles.header}>
+        <Pressable
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={t('a11y_back')}
+          style={({ pressed }) => [
+            styles.backButton,
+            { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+            pressed && { opacity: 0.7 },
+          ]}
+        >
+          <ChevronLeft size={24} color={theme.textPrimary} strokeWidth={2.4} />
+        </Pressable>
         <View style={styles.headerTexts}>
           <Text style={[styles.eyebrow, { color: theme.textSecondary }]}>{t('cmp_eyebrow')}</Text>
-          <Text style={[styles.title, { color: theme.textPrimary }]}>
+          <Text style={[styles.title, { color: theme.textPrimary }]} numberOfLines={1}>
             {tab === 'two' ? t('c2_title') : t('cmp_title')}
           </Text>
         </View>
@@ -224,6 +255,13 @@ export function CompareScreen({ theme, visible, onClose, entries, status, favori
             {t('cmp_fetching').replace('{n}', String(entries.length))}
           </Text>
         </View>
+      ) : valid.length === 0 ? (
+        <ErrorState
+          theme={theme}
+          title={t('c2_needs_two')}
+          message={t('c2_needs_two_msg')}
+          variant="empty"
+        />
       ) : (
         <ScrollView
           horizontal
@@ -267,21 +305,20 @@ export function CompareScreen({ theme, visible, onClose, entries, status, favori
                   {entries.map((entry, cityIndex) => {
                     const isBest = cityIndex === best;
                     const value = metric.value(entry);
-                    const isWind = metric.label === 'Wind';
                     return (
                       <View key={entry.city.id} style={[styles.valueCell, { width: COL_WIDTH }]}>
                         <Text
                           style={[
                             styles.valueText,
                             { color: theme.textPrimary },
-                            isBest && { color: '#5BC98C' },
+                            isBest && { color: bestTone },
                           ]}
                         >
                           {value}
-                          {isWind && value !== '--' ? ` ${windUnitLabel()}` : ''}
+                          {metric.kind === 'speed' && value !== '--' ? ` ${speedSuffix}` : ''}
                         </Text>
                         {isBest ? (
-                          <Text style={[styles.bestTag, { color: '#5BC98C' }]}>best</Text>
+                          <Text style={[styles.bestTag, { color: bestTone }]}>{t('c2_best')}</Text>
                         ) : null}
                       </View>
                     );
@@ -310,9 +347,11 @@ export function CompareScreen({ theme, visible, onClose, entries, status, favori
         </ScrollView>
       )}
 
-      <Text style={[styles.caption, { color: theme.textTertiary }]}>
-        {t('cmp_best_row')}
-      </Text>
+      {valid.length > 0 ? (
+        <Text style={[styles.caption, { color: theme.textTertiary }]}>
+          {t('cmp_best_row')}
+        </Text>
+      ) : null}
       </>
       )}
     </Animated.View>
@@ -352,11 +391,20 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+  },
+  backButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTexts: {
     gap: 2,
+    flex: 1,
   },
   eyebrow: {
     fontSize: 12,
@@ -364,14 +412,13 @@ const styles = StyleSheet.create({
     letterSpacing: 2.2,
   },
   title: {
-    fontSize: 32,
+    fontSize: 30,
     fontFamily: F.bold,
     letterSpacing: -0.5,
   },
   count: {
     fontSize: 13,
     fontFamily: F.semibold,
-    marginBottom: 6,
   },
   loadingWrap: {
     flex: 1,

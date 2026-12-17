@@ -48,8 +48,15 @@ export function Card({ theme, title, icon: Icon, style, revealDelay, headerRight
       <Sheen radius={RADIUS.xl} />
       {title ? (
         <View style={[styles.header, compact && styles.headerCompact]}>
-          {Icon ? <Icon size={14} color={theme.textSecondary} strokeWidth={2.4} /> : null}
-          <Text style={[styles.headerText, { color: theme.textSecondary }, compact && styles.headerTextCompact]}>{title}</Text>
+          {Icon ? <Icon size={14} color={theme.textSecondary} strokeWidth={2.4} style={styles.headerIcon} /> : null}
+          <Text
+            style={[styles.headerText, { color: theme.textSecondary }, compact && styles.headerTextCompact]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+          >
+            {title}
+          </Text>
           {headerRight ? <View style={styles.headerRight}>{headerRight}</View> : null}
           {onPress ? <ChevronGlyph color={theme.textTertiary} /> : null}
         </View>
@@ -125,6 +132,12 @@ const styles = StyleSheet.create({
   headerCompact: {
     marginBottom: 8,
   },
+  headerIcon: {
+    // Yields before the label does when a long translation runs out of room;
+    // the Svg scales with its box, so the glyph shrinks instead of clipping.
+    flexShrink: 1,
+    minWidth: 12,
+  },
   headerRight: {
     flex: 1,
     alignItems: 'flex-end',
@@ -137,11 +150,16 @@ const styles = StyleSheet.create({
   headerText: {
     fontSize: 12,
     fontFamily: F.semibold,
-    letterSpacing: 1.4,
+    // 1.4 tracking overflowed the 98dp half-card label in German ("Luftfeuchtigkeit")
+    // and made the Details grid wrap unevenly; 0.6 keeps the small-caps look and fits.
+    // `adjustsFontSizeToFit` + `numberOfLines` are the safety net for the longest
+    // translations instead of a wrap that pushes the column out of line.
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
+    flexShrink: 1,
   },
   headerTextCompact: {
     fontSize: 11,
-    letterSpacing: 1.2,
+    letterSpacing: 0.5,
   },
 });

@@ -27,6 +27,9 @@ export function AqiGauge({ theme, scale = 'us', usAqi, euAqi, pm2_5, pm10, ozone
   const value = useEu ? euValue : usAqi;
   const band = useEu ? europeanAqiBand(euValue) : usAqiBand(usAqi);
   const fraction = useEu ? europeanAqiFraction(euValue) : usAqiFraction(usAqi);
+  // The marker's ring is the paper tone next to a saturated segment strip, so it
+  // follows the ink, not the sky.
+  const ringColor = (theme.inkIsDark ?? theme.isLight) ? '#FFFFFF' : '#1A2030';
 
   return (
     <View style={styles.container}>
@@ -58,7 +61,7 @@ export function AqiGauge({ theme, scale = 'us', usAqi, euAqi, pm2_5, pm10, ozone
               styles.marker,
               {
                 backgroundColor: band.color,
-                borderColor: theme.isLight ? '#FFFFFF' : '#1A2030',
+                borderColor: ringColor,
                 left: `${Math.min(fraction * 100, 97)}%`,
               },
             ]}

@@ -54,11 +54,10 @@ interface RevealProps {
   wipe?: boolean;
 }
 
-export function Reveal({ children, delay = 0, distance = 30, style, wipe = false }: RevealProps) {
+export function Reveal({ children, delay = 0, distance = 12, style, wipe = false }: RevealProps) {
   const reducedMotion = useReducedMotion();
   const scrollY = useScrollY();
   const tileY = useSharedValue(Number.MAX_SAFE_INTEGER);
-  const measuredWidth = useSharedValue(0);
   const progress = useSharedValue(0);
   const viewport = useWindowDimensions().height;
 
@@ -75,8 +74,10 @@ export function Reveal({ children, delay = 0, distance = 30, style, wipe = false
     (visible, wasVisible) => {
       if (reducedMotion) return;
       if (visible && !wasVisible && progress.value === 0) {
+        // Cap the stagger: the per-card delays exist to avoid a wall of motion, but
+        // an uncapped queue drew the first screen out for well over a second.
         progress.value = withDelay(
-          delay,
+          Math.min(delay, 140),
           withTiming(1, {
             duration: wipe ? MOTION.wipe : MOTION.reveal,
             easing: Easing.out(Easing.cubic),
@@ -91,16 +92,13 @@ export function Reveal({ children, delay = 0, distance = 30, style, wipe = false
     opacity: progress.value,
     transform: [{ translateY: (1 - progress.value) * distance }],
   }));
-  // Wipe: the box keeps its layout width and is scaled from its left edge with a
-  // transform, so nothing below it reflows while it plays. A width-driven clip
-  // would force the content to wrap at zero width and push later sections away.
-  const wipeStyle = useAnimatedStyle(() => {
-    const amount = progress.value;
-    return {
-      opacity: amount,
-      transform: [{ translateX: -((1 - amount) * measuredWidth.value) / 2 }, { scaleX: amount }],
-    };
-  });
+  // Wipe: the box slides in from the left instead of rising. It used to scale in
+  // from its left edge, which squashed the text inside every card that used it;
+  // a short slide keeps the direction without distorting the content.
+  const wipeStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateX: -(1 - progress.value) * 14 }],
+  }));
 
   // Reduced motion: children appear instantly, no stagger.
   const content = (
@@ -117,7 +115,6 @@ export function Reveal({ children, delay = 0, distance = 30, style, wipe = false
         style={[wipeStyle, style]}
         onLayout={(event) => {
           tileY.value = event.nativeEvent.layout.y;
-          measuredWidth.value = event.nativeEvent.layout.width;
         }}
       >
         {content}

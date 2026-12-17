@@ -63,6 +63,32 @@ markers, and all four ABI splits.
 Skia charts, widgets, deep links and alarm sounds still need an on-device smoke
 test before this can ship.
 
+### v1.8.0 RC (`55d1ddde…`, commit `0a4c3db`)
+
+Same R8 configuration, more code. `:app:minifyReleaseWithR8` ran; no Gradle
+failures. Resource shrinking is still configured but produced no measurable
+change (resources stayed at 3.34 MB), so this release claims R8 minification
+only, not resource shrinking.
+
+| APK | v1.7.0 | v1.8.0 RC | Change |
+|---|---:|---:|---:|
+| arm64 | 44.7 MB | **44.9 MB** | +0.2 MB |
+| armeabi-v7a | 35.3 MB | 35.5 MB | +0.2 MB |
+| x86_64 | 45.7 MB | 45.8 MB | +0.1 MB |
+| universal | 125.5 MB | 125.6 MB | +0.1 MB |
+
+arm64: dex 4.83 MB (unchanged), Hermes bundle 4.91 → 5.07 MB (new native
+surfaces), resources 3.34 MB (unchanged), 1253 → 1255 zip entries. The gain is
+0.2 MB of new features, not a regression in the optimizer. The floor is
+unchanged: ≈29.7 MB of native libraries plus the bundle.
+
+Verified on the RC: package `com.avithegod.muweather`, version 1.8.0 /
+versionCode 6, signature `2c47a4a0…de30f` (upgrades from v1.7.0 in place),
+`android:localeConfig` present, the `QuickSettingsTileService` service with
+`BIND_QUICK_SETTINGS_TILE` and the `QS_TILE` filter, all six widget receivers,
+13/13 ASCII + 2/2 UTF-16 bundle markers, 20/20 arm64 libraries at 16 KB
+alignment, and `zipalign -c -P 16` passes.
+
 ### Device (proxy)
 
 The test phone has v1.5.0 installed with a different signing key, so v1.6.0

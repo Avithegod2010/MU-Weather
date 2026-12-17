@@ -12,6 +12,8 @@ import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import type { WeatherBundle } from '../api/types';
 import { computeTwilight } from '../utils/twilight';
 import { describeFreshness, widgetUpdatedLabel } from '../utils/widgetFreshness';
+import { DEFAULT_WIDGET_PREFERENCES, type WidgetPreferences } from '../utils/widgetPreferences';
+import type { WidgetPalette } from '../utils/widgetPalette';
 
 
 interface WeatherWidgetSunProps {
@@ -35,6 +37,12 @@ interface WeatherWidgetSunProps {
   /** User-selected color theme key; when set, widgets use theme colours instead of sky colours. */
   themeKey?: string;
   isLight?: boolean;
+  /** Appearance preferences: accent and transparency apply here; details do not. */
+  prefs?: WidgetPreferences;
+  /** Concrete palette resolved by the task (wallpaper/accent aware). */
+  palette?: WidgetPalette;
+  /** Why there is nothing to draw, when hasData is false. */
+  emptyReason?: 'no_data' | 'offline' | 'loading' | '';
 }
 
 /**
@@ -62,8 +70,19 @@ export function WeatherWidgetSun({
   sky,
   themeKey,
   isLight,
+  prefs = DEFAULT_WIDGET_PREFERENCES,
+  palette,
+  emptyReason = 'no_data',
 }: WeatherWidgetSunProps) {
-  const C = { dark: themeKey ? widgetPaletteForTheme(themeKey, isLight ?? true) : widgetPaletteFor(sky) } as const;
+  const C = {
+    dark: palette ?? (themeKey ? widgetPaletteForTheme(themeKey, isLight ?? true) : widgetPaletteFor(sky)),
+  } as const;
+  const emptyMessage =
+    emptyReason === 'offline'
+      ? t('offline_banner_offline')
+      : emptyReason === 'loading'
+        ? t('widget_state_loading')
+        : t('offline_banner_no_data');
   return (
     <FlexWidget
       style={{
@@ -73,7 +92,7 @@ export function WeatherWidgetSun({
         justifyContent: 'center',
         borderRadius: WIDGET_CORNER_RADIUS,
         padding: 14,
-        backgroundGradient: widgetGradient(C.dark),
+        backgroundGradient: widgetGradient(C.dark, prefs.transparency),
       }}
       clickAction="OPEN_APP"
     >
@@ -128,7 +147,7 @@ export function WeatherWidgetSun({
         <>
           <TextWidget text="MU Weather" style={{ fontSize: 15, fontWeight: 'bold', color: C.dark.text }} />
           <TextWidget
-            text={t('widget_open_app')}
+            text={emptyMessage}
             style={{ fontSize: 11, color: C.dark.subtle, marginTop: 4 }}
           />
         </>
@@ -169,6 +188,8 @@ export function renderWeatherWidgetSunFromBundle(
   bundle: WeatherBundle,
   themeKey?: string,
   isLight?: boolean,
+  prefs: WidgetPreferences = DEFAULT_WIDGET_PREFERENCES,
+  palette?: WidgetPalette,
 ): React.JSX.Element {
   const now = new Date();
   const { latitude, longitude } = bundle.location;
@@ -214,6 +235,8 @@ export function renderWeatherWidgetSunFromBundle(
       stale={stale}
       themeKey={themeKey}
       isLight={isLight}
+      prefs={prefs}
+      palette={palette}
       cityName={bundle.location.name}
       eventLabel={next ? next.label : ''}
       eventTime={next ? clock(next.date) : '--:--'}

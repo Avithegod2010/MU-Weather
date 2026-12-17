@@ -10,6 +10,7 @@ import type { EnsembleState } from '../hooks/useEnsemble';
 import type { MeteoAlarmState } from '../hooks/useMeteoAlarm';
 import type { ProviderCheck } from '../api/providers';
 import { ENSEMBLE_TTL_MS } from '../utils/ensembleCache';
+import { seriesColor } from '../theme/tokens';
 import { METEOALARM_CACHE_TTL_MS } from '../utils/meteoalarm';
 import {
   assessSignalFreshness,
@@ -154,19 +155,23 @@ export function ProviderStatusCard({
     <Card theme={theme} title={t('s_sources')} icon={Database}>
       <View style={styles.rows}>
         {rows.map((row) => {
-          const color = row.status === 'fresh'
-            ? '#5BC98C'
+          // The dot carries the status colour; the label stays in ink so the
+          // 10.5 px status line keeps its 4.5:1 contrast on every theme.
+          const dotColor = row.status === 'fresh'
+            ? seriesColor('positive', theme)
             : row.status === 'stale'
-              ? '#EFC25C'
-              : theme.textTertiary;
+              ? seriesColor('warning', theme)
+              : row.status === 'error'
+                ? seriesColor('negative', theme)
+                : theme.textTertiary;
           return (
             <View key={row.label} style={styles.row} accessible accessibilityRole="text"
               accessibilityLabel={`${row.label}, ${statusLabel(row, now)}`}>
-              <View style={[styles.dot, { backgroundColor: color }]} />
+              <View style={[styles.dot, { backgroundColor: dotColor }]} />
               <Text style={[styles.label, { color: theme.textSecondary }]} numberOfLines={1}>
                 {row.label}
               </Text>
-              <Text style={[styles.status, { color }]} numberOfLines={1}>
+              <Text style={[styles.status, { color: theme.textSecondary }]} numberOfLines={1}>
                 {statusLabel(row, now)}
               </Text>
             </View>

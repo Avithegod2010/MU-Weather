@@ -22,6 +22,7 @@ import {
   windUnitLabel,
 } from '../utils/format';
 import type { AppTheme } from '../theme/palettes';
+import { PILL, seriesColor, type SeriesKind } from '../theme/tokens';
 import type { HourPoint, PastDayActual } from '../api/types';
 
 export interface GraphExplorerProps {
@@ -35,13 +36,14 @@ type RangeKey = '24h' | '7d' | '30d';
 interface HourlyMetric {
   key: string;
   labelKey: StringKey;
-  color: string;
+  /** Series token (theme/tokens.ts); the colour is resolved per theme at draw time. */
+  series: SeriesKind;
   extract: (point: HourPoint) => number | null;
   format: (value: number) => string;
 }
 
 interface DailySeries {
-  color: string;
+  series: SeriesKind;
   prefixKey?: StringKey;
   extract: (row: PastDayActual) => number | null;
 }
@@ -104,18 +106,18 @@ const RANGE_LABEL_KEYS: Record<RangeKey, StringKey> = {
 
 /** Metrics offered on the hourly ranges (24 h / 7 d), drawn from HourPoint. */
 const HOURLY_METRICS: HourlyMetric[] = [
-  { key: 'temperature', labelKey: 'gx_temp', color: '#F5A962', extract: (point) => point.temperature, format: formatTemp },
-  { key: 'apparent', labelKey: 'gx_apparent', color: '#E8927C', extract: (point) => point.apparent, format: formatTemp },
-  { key: 'precipProb', labelKey: 'gx_precip_prob', color: '#6FA8DC', extract: (point) => point.precipProbability, format: (value) => `${Math.round(value)}%` },
-  { key: 'precipAmt', labelKey: 'gx_precip_amt', color: '#5BC98C', extract: (point) => point.precipitation, format: (value) => `${formatPrecipValue(value)} ${precipUnitLabel()}` },
-  { key: 'wind', labelKey: 'gx_wind', color: '#8FD0B8', extract: (point) => point.windSpeed, format: (value) => `${Math.round(convertWind(value))} ${windUnitLabel()}` },
-  { key: 'gusts', labelKey: 'gx_gusts', color: '#B8E0C8', extract: (point) => point.windGusts, format: (value) => `${Math.round(convertWind(value))} ${windUnitLabel()}` },
-  { key: 'windDir', labelKey: 'gx_wind_dir', color: '#C9C4E8', extract: (point) => point.windDirection, format: (value) => `${compassLabel(value)} ${Math.round(value)}°` },
-  { key: 'pressure', labelKey: 'gx_pressure', color: '#B9A7F5', extract: (point) => point.pressure, format: (value) => `${formatPressureValue(value)} ${pressureUnitLabel()}` },
-  { key: 'humidity', labelKey: 'gx_humidity', color: '#8ED0F5', extract: (point) => point.humidity, format: (value) => `${Math.round(value)}%` },
-  { key: 'uv', labelKey: 'gx_uv', color: '#E8D05A', extract: (point) => point.uvIndex, format: (value) => value.toFixed(1) },
-  { key: 'visibility', labelKey: 'gx_visibility', color: '#B8C6D4', extract: (point) => point.visibility, format: formatVisibility },
-  { key: 'cape', labelKey: 'gx_cape', color: '#E85F5F', extract: (point) => point.cape, format: (value) => `${Math.round(value)} J/kg` },
+  { key: 'temperature', labelKey: 'gx_temp', series: 'temperature', extract: (point) => point.temperature, format: formatTemp },
+  { key: 'apparent', labelKey: 'gx_apparent', series: 'temperatureAlt', extract: (point) => point.apparent, format: formatTemp },
+  { key: 'precipProb', labelKey: 'gx_precip_prob', series: 'precipModerate', extract: (point) => point.precipProbability, format: (value) => `${Math.round(value)}%` },
+  { key: 'precipAmt', labelKey: 'gx_precip_amt', series: 'precipTotal', extract: (point) => point.precipitation, format: (value) => `${formatPrecipValue(value)} ${precipUnitLabel()}` },
+  { key: 'wind', labelKey: 'gx_wind', series: 'wind', extract: (point) => point.windSpeed, format: (value) => `${Math.round(convertWind(value))} ${windUnitLabel()}` },
+  { key: 'gusts', labelKey: 'gx_gusts', series: 'wind', extract: (point) => point.windGusts, format: (value) => `${Math.round(convertWind(value))} ${windUnitLabel()}` },
+  { key: 'windDir', labelKey: 'gx_wind_dir', series: 'windDirection', extract: (point) => point.windDirection, format: (value) => `${compassLabel(value)} ${Math.round(value)}°` },
+  { key: 'pressure', labelKey: 'gx_pressure', series: 'pressure', extract: (point) => point.pressure, format: (value) => `${formatPressureValue(value)} ${pressureUnitLabel()}` },
+  { key: 'humidity', labelKey: 'gx_humidity', series: 'precipLight', extract: (point) => point.humidity, format: (value) => `${Math.round(value)}%` },
+  { key: 'uv', labelKey: 'gx_uv', series: 'uv', extract: (point) => point.uvIndex, format: (value) => value.toFixed(1) },
+  { key: 'visibility', labelKey: 'gx_visibility', series: 'primary', extract: (point) => point.visibility, format: formatVisibility },
+  { key: 'cape', labelKey: 'gx_cape', series: 'negative', extract: (point) => point.cape, format: (value) => `${Math.round(value)} J/kg` },
 ];
 
 /** The 30-day range offers only daily actuals: high/low pair + precipitation. */
@@ -125,15 +127,15 @@ const DAILY_METRICS: DailyMetric[] = [
     labelKey: 'gx_temp',
     format: formatTemp,
     series: [
-      { color: '#F5A962', prefixKey: 'gx_high', extract: (row) => row.tMax },
-      { color: '#6FA8DC', prefixKey: 'gx_low', extract: (row) => row.tMin },
+      { series: 'temperature', prefixKey: 'gx_high', extract: (row) => row.tMax },
+      { series: 'dewPoint', prefixKey: 'gx_low', extract: (row) => row.tMin },
     ],
   },
   {
     key: 'precipitation',
     labelKey: 'gx_precip_amt',
     format: (value) => `${formatPrecipValue(value)} ${precipUnitLabel()}`,
-    series: [{ color: '#5BC98C', extract: (row) => row.precipSum }],
+    series: [{ series: 'precipTotal', extract: (row) => row.precipSum }],
   },
 ];
 
@@ -227,7 +229,7 @@ export function GraphExplorer({ theme, hourlyAll, pastDays }: GraphExplorerProps
         labelKey: entry.labelKey,
         format: entry.format,
         series: entry.series.map((series) => ({
-          color: series.color,
+          color: seriesColor(series.series, theme),
           prefixKey: series.prefixKey,
           values: dailyRows.map((row) => series.extract(row)),
         })),
@@ -244,11 +246,11 @@ export function GraphExplorer({ theme, hourlyAll, pastDays }: GraphExplorerProps
     return {
       labelKey: entry.labelKey,
       format: entry.format,
-      series: [{ color: entry.color, values: slice.map((point) => entry.extract(point)) }],
+      series: [{ color: seriesColor(entry.series, theme), values: slice.map((point) => entry.extract(point)) }],
       timeLabel: tick,
       axisLabel: tick,
     };
-  }, [range, activeKey, slice, dailyRows]);
+  }, [range, activeKey, slice, dailyRows, theme]);
 
   const rangeLabel = t(RANGE_LABEL_KEYS[range]);
   const granularityLabel = t(range === '30d' ? 'gx_daily' : 'gx_hourly');
@@ -256,7 +258,7 @@ export function GraphExplorer({ theme, hourlyAll, pastDays }: GraphExplorerProps
     <SlidingGroup
       theme={theme}
       activeIndex={RANGE_OPTIONS.findIndex((option) => option.key === range)}
-      color={theme.isLight ? '#FFFFFF' : '#F4F6FA'}
+      color={PILL.fill}
       style={[styles.rangeRow, { backgroundColor: theme.chipBg }]}
     >
       {RANGE_OPTIONS.map((option, index) => {
@@ -279,7 +281,7 @@ export function GraphExplorer({ theme, hourlyAll, pastDays }: GraphExplorerProps
             accessibilityLabel={t('gx_a11y_range').replace('{n}', label)}
           >
             <Text
-              style={[styles.rangeOptionText, { color: active ? theme.textPrimary : theme.textTertiary }]}
+              style={[styles.rangeOptionText, { color: active ? PILL.ink : theme.textTertiary }]}
               numberOfLines={1}
             >
               {label}
@@ -370,12 +372,12 @@ export function GraphExplorer({ theme, hourlyAll, pastDays }: GraphExplorerProps
     ? DAILY_METRICS.map((entry) => ({
         key: entry.key,
         label: t(entry.labelKey),
-        color: entry.series[0].color,
+        color: seriesColor(entry.series[0].series, theme),
       }))
     : HOURLY_METRICS.map((entry) => ({
         key: entry.key,
         label: t(entry.labelKey),
-        color: entry.color,
+        color: seriesColor(entry.series, theme),
       }))
   ).filter((chip) => availableKeys.includes(chip.key));
 
@@ -439,7 +441,7 @@ export function GraphExplorer({ theme, hourlyAll, pastDays }: GraphExplorerProps
             if (value === null) return null;
             return (
               <React.Fragment key={`dot-${index}`}>
-                <Circle cx={xSel} cy={yAt(value)} r={5} color={theme.isLight ? '#FFFFFF' : '#F6F9FD'} />
+                <Circle cx={xSel} cy={yAt(value)} r={5} color={theme.textPrimary} />
                 <Circle cx={xSel} cy={yAt(value)} r={5} color={series.color} style="stroke" strokeWidth={2.5} />
               </React.Fragment>
             );

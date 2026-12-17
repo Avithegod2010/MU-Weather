@@ -27,6 +27,7 @@ import {
   type DetailAnimStyle,
 } from '../utils/detailAnimations';
 import type { AppTheme } from '../theme/palettes';
+import { seriesColor } from '../theme/tokens';
 import { F } from '../theme/typography';
 import type { MonthlyNormal } from '../api/types';
 
@@ -44,7 +45,7 @@ const MAX_DAYS_BACK = 7;
 const MIN_YEARS_BACK = 50;
 /** |value - reference| below this reads as "the same", same rule as ClimateCard. */
 const TYPICAL_THRESHOLD_C = 2;
-const PRECIP_COLOR = '#A5DBF9';
+/** Removed: rain colour now comes from the theme-aware series tokens. */
 
 function startOfDay(date: Date): Date {
   const d = new Date(date);
@@ -419,7 +420,7 @@ export function HistoricalExplorerScreen({
           <Text style={[styles.heroLabel, { color: theme.textSecondary }]}>{condition.label}</Text>
         </View>
         <View style={styles.heroLabelRow}>
-          <Droplet size={13} color={PRECIP_COLOR} strokeWidth={2.2} />
+          <Droplet size={13} color={seriesColor('precipLight', theme)} strokeWidth={2.2} />
           <Text style={[styles.heroLabel, { color: theme.textSecondary }]}>
             {`${t('precip_total')} ${formatPrecip(day.precipSum)}`}
           </Text>

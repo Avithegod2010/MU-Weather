@@ -2,6 +2,61 @@
 
 All notable changes to MU Weather. The app is keyless and offline-friendly by design - every release keeps that promise.
 
+## [1.8.0] - 2026-12-04 (release candidate)
+
+Native Android surfaces, and a usability pass driven by owner-reported overlap, misplaced icons and translation defects.
+
+### Added
+- **Configurable widgets** - all six home-screen widgets now offer city (where relevant), accent, transparency, shown metrics and forecast length. Labels are localised in all 16 catalogs; loading, offline and unavailable states replace the old generic prompt.
+- **Quick Settings tile** - a plugin-generated `TileService` shows the cached temperature and condition and opens the app on tap. Data older than three hours shows "No recent data" rather than pretending to be current.
+- **Optional weather notification** - a LOW-importance, in-place status notification with the current temperature and condition. No foreground service.
+- **Per-app language** - all 16 locales are declared to Android, so MU Weather appears in the system app-language list.
+- **Share card variants** - current, daily and metric layouts, light/dark/auto ink, and an optional city name that is off by default. Coordinates are never included.
+- **Tablet, landscape and foldable layout** - a window-size hook caps the readable column and raises the grid to three or four columns; overlays respect the bottom inset.
+
+### Fixed
+- **Unreadable charts and icons on light weather cards.** `theme.isLight` described the sky, not the ink, so white curves, marker dots and icon tints rendered on light cards (~1.3:1). A new `theme.inkIsDark` now drives every ink-variant branch.
+- **Sky text below 4.5:1.** Chapter titles, section labels, daily rows, the wear line, the footer credit and the hero detail lines now carry a shared contrast halo.
+- **The diagnostics card above the fold.** Provider freshness moved to Settings → Data sources; the home feed no longer opens with internals.
+- **Header crowding.** Four actions now use 38dp targets so the city name has room, and the sticky backdrop reaches 0.97 opacity within 48dp of scroll.
+- **Settings back behaviour.** Hardware back now returns from a sub-view to the main list; the sheet resets to main on close.
+- **Model comparison table** can be scrolled horizontally instead of clipping three models.
+- **Compare screen** gained the back control it never had.
+- **Translation defects.** 49 keys that were still English in 13 catalogs are translated, and 12 meaning errors were corrected (Turkish "last 3 hours", a one-second snooze, four wrong words for "umbrella", incomplete "feels like", Dutch "sunburn risk").
+- **Rain-probability labels and nowcast bars** no longer collide or clip at larger font scales.
+- **Notification channels** are separated into alerts (HIGH), daily forecast (DEFAULT) and weather status (LOW).
+- **Compare metric units** no longer depend on a translated label; deleting a custom alert or a favourite asks first.
+
+### Feedback pass (2026-12-06)
+- **CI fixed without a shim.** `wmo.ts → theme/palettes.ts → theme/material3.ts → utils/materialYou.ts` pulled the guarded lazy `require` into the standalone NWS compile (TS2591). The Material 3 role vocabulary moved to a dependency-free `theme/material3Types.ts`, so the type graph no longer reaches Material You; the public import path is unchanged.
+- **Speech never uses an unrelated voice.** The Android engine falls back to the device default when the requested language is not installed. Available voices are now queried once, the matching language is selected explicitly, and when none matches the hero speaker shows a localized "no voice installed" message instead of reading Russian text with, say, a Chinese voice.
+- **Header and location flow.** A location now records whether it is an automatic device fix or a saved city; the header shows a locate icon vs a pin with a matching TalkBack label. The map moved from the crowded header into saved places, which also gained visible Add city / Use my location / Map actions. The header is a normal row above the feed.
+- **Settings is a full-height route** with a visible Back control instead of a 72% sheet with a grabber; the scroll area fills the panel, and the dashboard editor has its own group.
+- **Update flow split into Download then Install**, with Android's own confirmation; a cancelled install keeps the downloaded offer for a retry.
+- **Widgets honour units and the clock setting.** Every widget previously showed raw Celsius because the headless task restored language but not units. It now restores temperature/wind/precip/pressure units, time format and AQI scale, and the builders format through the shared helpers.
+- **Dashboard widget clock is two tap targets.** The weekday opens the system calendar, the hour opens the clock app, and the rest of the widget opens MU Weather; both fall back to the app when no handler exists. The weekday is localized and the clock honours 12/24-hour.
+- **Lint is clean at the error level** (10 errors → 0); the `useDeviceLocation` callback was renamed because its `use` prefix made ESLint treat it as a hook.
+
+### Sky and launch (2026-12-08)
+- **The launch no longer flashes.** The native splash is held until the feed (or the empty state) is actually rendered, with a 2.5 s release timer, instead of auto-hiding on a blank view while the fonts load. The hero then fades in as the splash leaves.
+- **The clouds move, continuously.** Two cloud sheets with different noise seeds scroll past each other at different speeds and heights, wrapping seamlessly so there is never a seam or a jump, and the deck never shows the same layout twice. A slow breathing between the two sheets makes the clouds gather and thin.
+- **The sky follows the forecast.** Deck thickness comes from the current condition (overcast 0.52, rain 0.60, thunder 0.66, clear 0.12), damped on bright palettes so text contrast holds, and wind speed multiplies the drift up to about 2.5×. Rain and snow react to the same wind: streaks slant, flakes are pushed sideways, and density still follows precipitation and probability.
+- **Calmer reveals.** Rise is 12 px instead of 30, reveal 380 ms instead of 560, wipe 520 ms instead of 900, and the per-card stagger is capped at 140 ms. The wipe used to scale each card from its left edge, which squashed the text inside it; it now slides instead.
+- **The hero no longer counts up from zero.** The temperature animated 0 → its value over a second on every launch, re-rendering the hero ~60 times while the fonts and sky were still settling. It now shows the real value immediately and only animates when the value changes.
+- **The cloud sheet no longer shows a seam.** The noise was baked periodic in x only, and Skia needs both tile sizes to make it periodic at all — so the second copy of the sheet began on a hard vertical edge, which is the straight line that appeared behind the header buttons. Both sheets are re-baked periodic on both axes; the jump between neighbouring columns across the join went from 114/765 to 7/765.
+- **The pinned header no longer draws a box.** Its scroll backdrop was inset by the row's 16 dp padding and stopped below the status bar, so once it faded in it looked like a rectangle pinned around the bell, search and settings buttons. It now spans the full width, reaches the top edge and fades out at the bottom.
+- **Icon identity fixed.** The Android adaptive icon was still the template art (a blue "A" over a light measurement grid) and the splash image was a measurement grid. Both are rebuilt from the app's own sun-and-cloud mark, the adaptive background is the tile navy `#1C385F`, and the favicon is redrawn from the same mark.
+
+### Changed
+- Orientation is now `user`; the app supports landscape, tablets and foldables.
+- Predictive back remains **off**: React Native 0.86 does not deliver JS back events on API 33-35 with the flag enabled. Back is handled explicitly for every overlay.
+- Dead duplicate implementations were removed (superseded city-config screen, unused best-window and model-accuracy wrappers, debug logging in the Material You resolver).
+
+### Known limitations
+- No device or emulator was available for this build; runtime behaviour, widget rendering, TalkBack and tablet layouts are unverified until the owner checklist is completed.
+- Widget colours come from a cached wallpaper palette and update when the app is opened.
+- Per-app language and the in-app language picker remain separate sources of truth.
+
 ## [1.7.0] - 2026-12-03
 
 Performance, reliability and efficiency. No feature removed, no forecast accuracy traded away.

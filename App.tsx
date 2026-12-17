@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import * as SplashScreen from 'expo-splash-screen';
 import {
   useFonts,
   Outfit_300Light,
@@ -19,6 +20,11 @@ import {
 } from './utils/fireAlertNotifications';
 import './tasks/backgroundAlertTask';
 
+// Hold the native launch screen until the app has something to show. Left on
+// automatic hiding, it disappears on the first render, which is a blank navy
+// view while the fonts load, so the launch flashed an empty screen.
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
 export default function App() {
   const [fontsLoaded] = useFonts({
     Outfit_300Light,
@@ -27,6 +33,21 @@ export default function App() {
     Outfit_600SemiBold,
     Outfit_700Bold,
   });
+  const [contentReady, setContentReady] = useState(false);
+
+  // Give the feed a moment to appear, then release the launch screen regardless:
+  // a slow network (or a font that never resolves) must never strand the user here.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void SplashScreen.hideAsync();
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!fontsLoaded || !contentReady) return;
+    void SplashScreen.hideAsync();
+  }, [fontsLoaded, contentReady]);
 
   // Digest notification's "Read my forecast" action → speak the forecast aloud.
   // Weather-alert notifications carry "Snooze 1 h" / "Dismiss" buttons → snooze
@@ -70,7 +91,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <SafeAreaProvider>
-        <HomeScreen />
+        <HomeScreen onReady={() => setContentReady(true)} />
       </SafeAreaProvider>
     </ErrorBoundary>
   );

@@ -33,6 +33,7 @@ import type { LanguageKey, StringKey } from '../utils/i18n';
 import { haptics } from '../utils/haptics';
 import { F } from '../theme/typography';
 import type { AppTheme } from '../theme/palettes';
+import type { AppMode } from '../config/appModes';
 import {
   Check,
   ChevronLeft,
@@ -43,8 +44,22 @@ import {
   Sparkles,
 } from '../utils/uiIcons';
 
-const STEPS = ['language', 'welcome', 'location', 'interests', 'dashboard', 'units', 'preview'] as const;
-type Step = (typeof STEPS)[number];
+type Step =
+  | 'language'
+  | 'welcome'
+  | 'mode'
+  | 'location'
+  | 'interests'
+  | 'dashboard'
+  | 'units'
+  | 'preview';
+
+const TOUR_CARDS = [
+  { titleKey: 'tour_1_title', bodyKey: 'tour_1_body' },
+  { titleKey: 'tour_2_title', bodyKey: 'tour_2_body' },
+  { titleKey: 'tour_3_title', bodyKey: 'tour_3_body' },
+  { titleKey: 'tour_4_title', bodyKey: 'tour_4_body' },
+] as const;
 
 /** Interests come from the shared registry so the flow and the tests agree. */
 const INTERESTS = DASHBOARD_INTERESTS;
@@ -90,6 +105,9 @@ export function OnboardingFlow({
 }: OnboardingFlowProps) {
   const insets = useSafeAreaInsets();
   const [stepIndex, setStepIndex] = useState(0);
+  const [modeChoice, setModeChoice] = useState<AppMode>(settings.appMode ?? 'advanced');
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourIndex, setTourIndex] = useState(0);
   const [query, setQuery] = useState('');
   const [interests, setInterests] = useState<Set<string>>(
     () => new Set(INTERESTS.map((item) => item.key)),
@@ -101,8 +119,15 @@ export function OnboardingFlow({
   const [notifDenied, setNotifDenied] = useState(false);
 
   const geocoding = useGeocoding(query);
-  const step = STEPS[stepIndex];
-  const isLast = stepIndex === STEPS.length - 1;
+  const steps = useMemo<Step[]>(() => {
+    const list: Step[] = ['language', 'welcome', 'mode', 'location'];
+    if (modeChoice === 'advanced') list.push('interests', 'dashboard');
+    list.push('units', 'preview');
+    return list;
+  }, [modeChoice]);
+  const safeStepIndex = Math.min(stepIndex, steps.length - 1);
+  const step = steps[safeStepIndex];
+  const isLast = safeStepIndex === steps.length - 1;
   const language = getLanguage();
 
   /**
@@ -136,6 +161,12 @@ export function OnboardingFlow({
   const choosePreset = (id: DashboardPresetId) => {
     haptics.select();
     setPreset(id);
+  };
+
+  const chooseMode = (mode: AppMode) => {
+    haptics.select();
+    setModeChoice(mode);
+    onUpdate({ appMode: mode, modePromptSeen: true });
   };
 
   const chooseUnits = (entry: (typeof UNIT_PRESETS)[number]) => {
@@ -182,12 +213,11 @@ export function OnboardingFlow({
 
   const goNext = () => {
     if (isLast) {
-      haptics.success();
-      onFinish();
+      finish();
       return;
     }
     haptics.light();
-    setStepIndex((value) => Math.min(STEPS.length - 1, value + 1));
+    setStepIndex((value) => Math.min(steps.length - 1, value + 1));
   };
 
   const goBack = () => {
@@ -197,6 +227,7 @@ export function OnboardingFlow({
 
   const skip = () => {
     haptics.light();
+    onUpdate({ appMode: modeChoice, modePromptSeen: true });
     onFinish();
   };
 
@@ -241,7 +272,10 @@ export function OnboardingFlow({
   };
 
   const finish = () => {
-    commitDashboard();
+    if (modeChoice === 'advanced') commitDashboard();
+    onUpdate({ appMode: modeChoice, modePromptSeen: true });
+    setTourOpen(false);
+    setTourIndex(0);
     haptics.success();
     onFinish();
   };
@@ -249,12 +283,110 @@ export function OnboardingFlow({
   const nativeLanguageName =
     LANGUAGES.find((option) => option.key === (settings.language ?? language))?.native ?? 'English';
 
+  if (tourOpen) {
+    const card = TOUR_CARDS[tourIndex];
+    const lastTour = tourIndex === TOUR_CARDS.length - 1;
+    return (
+      <Overlay theme={theme} visible={visible} onClose={finish} panelStyle="top">
+        <View style={[styles.root, { paddingTop: insets.top + 10 }]}>
+          <View style={styles.topBar}>
+            <Text numberOfLines={1} style={[styles.counter, { color: theme.textTertiary }]}>
+              {t('ob2_step')
+                .replace('{n}', String(tourIndex + 1))
+                .replace('{total}', String(TOUR_CARDS.length))}
+            </Text>
+            <Pressable
+              onPress={finish}
+              accessibilityRole="button"
+              accessibilityLabel={t('tour_skip')}
+              style={({ pressed }) => [styles.skipButton, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Text numberOfLines={1} style={[styles.skipText, { color: theme.textSecondary }]}>
+                {t('tour_skip')}
+              </Text>
+            </Pressable>
+          </View>
+          <View style={styles.progressTrack}>
+            {TOUR_CARDS.map((entry, index) => (
+              <View
+                key={entry.titleKey}
+                style={[
+                  styles.progressDot,
+                  { backgroundColor: index <= tourIndex ? theme.accent : theme.trackColor },
+                ]}
+              />
+            ))}
+          </View>
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={[styles.heroIcon, { backgroundColor: theme.chipBg }]}>
+              <Sparkles size={32} color={theme.accent} strokeWidth={1.8} />
+            </View>
+            <Text style={[styles.title, { color: theme.textPrimary }]}>
+              {t(card.titleKey)}
+            </Text>
+            <Text style={[styles.body, { color: theme.textSecondary }]}>
+              {t(card.bodyKey)}
+            </Text>
+          </ScrollView>
+          <View style={[styles.footer, { paddingBottom: insets.bottom + 12, borderTopColor: theme.cardBorder }]}>
+            {tourIndex > 0 ? (
+              <Pressable
+                onPress={() => {
+                  haptics.light();
+                  setTourIndex((value) => Math.max(0, value - 1));
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t('ob2_back')}
+                hitSlop={6}
+                style={({ pressed }) => [
+                  styles.backButton,
+                  { backgroundColor: theme.chipBg, opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <ChevronLeft size={18} color={theme.textPrimary} strokeWidth={2.4} />
+                <Text numberOfLines={1} style={[styles.backText, { color: theme.textPrimary }]}>
+                  {t('ob2_back')}
+                </Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              onPress={() => {
+                if (lastTour) {
+                  finish();
+                  return;
+                }
+                haptics.light();
+                setTourIndex((value) => value + 1);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={lastTour ? t('ob2_finish') : t('ob2_next')}
+              style={({ pressed }) => [
+                styles.nextButton,
+                { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+              ]}
+            >
+              <Text
+                numberOfLines={1}
+                style={[styles.nextText, { color: theme.isLight ? '#FFFFFF' : '#0A122B' }]}
+              >
+                {lastTour ? t('ob2_finish') : t('ob2_next')}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Overlay>
+    );
+  }
+
   return (
     <Overlay theme={theme} visible={visible} onClose={skip} panelStyle="top">
       <View style={[styles.root, { paddingTop: insets.top + 10 }]}>
         <View style={styles.topBar}>
           <Text numberOfLines={1} style={[styles.counter, { color: theme.textTertiary }]}>
-            {t('ob2_step').replace('{n}', String(stepIndex + 1)).replace('{total}', String(STEPS.length))}
+            {t('ob2_step').replace('{n}', String(safeStepIndex + 1)).replace('{total}', String(steps.length))}
           </Text>
           <Pressable
             onPress={skip}
@@ -269,13 +401,13 @@ export function OnboardingFlow({
         </View>
 
         <View style={styles.progressTrack}>
-          {STEPS.map((entry, index) => (
+          {steps.map((entry, index) => (
             <View
               key={entry}
               style={[
                 styles.progressDot,
                 {
-                  backgroundColor: index <= stepIndex ? theme.accent : theme.trackColor,
+                  backgroundColor: index <= safeStepIndex ? theme.accent : theme.trackColor,
                 },
               ]}
             />
@@ -348,6 +480,51 @@ export function OnboardingFlow({
               </View>
               <Text style={[styles.title, { color: theme.textPrimary }]}>{t('ob2_welcome_title')}</Text>
               <Text style={[styles.body, { color: theme.textSecondary }]}>{t('ob2_welcome_body')}</Text>
+            </>
+          ) : null}
+
+          {step === 'mode' ? (
+            <>
+              <View style={[styles.heroIcon, { backgroundColor: theme.chipBg }]}>
+                <Sparkles size={32} color={theme.accent} strokeWidth={1.8} />
+              </View>
+              <Text style={[styles.title, { color: theme.textPrimary }]}>{t('mode_title')}</Text>
+              <Text style={[styles.body, { color: theme.textSecondary }]}>{t('mode_body')}</Text>
+              {(['simple', 'advanced'] as const).map((option) => {
+                const active = modeChoice === option;
+                const title = t(option === 'simple' ? 'mode_simple' : 'mode_advanced');
+                const desc = t(option === 'simple' ? 'mode_simple_desc' : 'mode_advanced_desc');
+                return (
+                  <Pressable
+                    key={option}
+                    onPress={() => chooseMode(option)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`${title}. ${desc}`}
+                    style={({ pressed }) => [
+                      styles.presetCard,
+                      {
+                        backgroundColor: theme.cardBg,
+                        borderColor: active ? theme.accent : theme.cardBorder,
+                        opacity: pressed ? 0.85 : 1,
+                      },
+                    ]}
+                  >
+                    <View style={styles.presetHeader}>
+                      <Sparkles
+                        size={16}
+                        color={active ? theme.accent : theme.textTertiary}
+                        strokeWidth={2.2}
+                      />
+                      <Text numberOfLines={1} style={[styles.presetTitle, { color: theme.textPrimary }]}>
+                        {title}
+                      </Text>
+                      {active ? <Check size={16} color={theme.accent} strokeWidth={2.8} /> : null}
+                    </View>
+                    <Text style={[styles.presetDesc, { color: theme.textSecondary }]}>{desc}</Text>
+                  </Pressable>
+                );
+              })}
             </>
           ) : null}
 
@@ -601,24 +778,37 @@ export function OnboardingFlow({
                 { label: t('ob2_preview_lang'), value: nativeLanguageName },
                 { label: t('ob2_preview_city'), value: locationName ?? t('ob2_preview_city_none') },
                 {
-                  label: t('ob2_preview_dash'),
-                  value: t(
-                    DASHBOARD_PRESETS.find((entry) => entry.id === preset)?.labelKey ??
-                      'dash_preset_advanced',
-                  ),
+                  label: t('mode_switch'),
+                  value: t(modeChoice === 'simple' ? 'mode_simple' : 'mode_advanced'),
                 },
+                ...(modeChoice === 'advanced'
+                  ? [
+                      {
+                        label: t('ob2_preview_dash'),
+                        value: t(
+                          DASHBOARD_PRESETS.find((entry) => entry.id === preset)?.labelKey ??
+                            'dash_preset_advanced',
+                        ),
+                      },
+                    ]
+                  : []),
                 { label: t('ob2_preview_units'), value: unitSummary },
-                {
-                  label: t('dash_sections'),
-                  value: t('ob2_preview_cards').replace(
-                    '{n}',
-                    String(
-                      dashboard.sectionOrder.filter(
-                        (id: HomeSectionId) => isAlwaysVisible(id) || !dashboard.hidden.includes(id),
-                      ).length,
-                    ),
-                  ),
-                },
+                ...(modeChoice === 'advanced'
+                  ? [
+                      {
+                        label: t('dash_sections'),
+                        value: t('ob2_preview_cards').replace(
+                          '{n}',
+                          String(
+                            dashboard.sectionOrder.filter(
+                              (id: HomeSectionId) =>
+                                isAlwaysVisible(id) || !dashboard.hidden.includes(id),
+                            ).length,
+                          ),
+                        ),
+                      },
+                    ]
+                  : []),
               ].map((row) => (
                 <View
                   key={row.label}
@@ -633,12 +823,35 @@ export function OnboardingFlow({
                 </View>
               ))}
               <Text style={[styles.hint, { color: theme.textTertiary }]}>{t('ob2_preview_note')}</Text>
+              <Pressable
+                onPress={() => {
+                  haptics.light();
+                  setTourIndex(0);
+                  setTourOpen(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t('tour_start')}
+                style={({ pressed }) => [
+                  styles.secondaryButton,
+                  { backgroundColor: theme.cardBg, borderColor: theme.cardBorder, opacity: pressed ? 0.75 : 1 },
+                ]}
+              >
+                <Sparkles size={18} color={theme.accent} strokeWidth={2.2} />
+                <View style={styles.resultTexts}>
+                  <Text numberOfLines={1} style={[styles.resultName, { color: theme.textPrimary }]}>
+                    {t('tour_start')}
+                  </Text>
+                  <Text numberOfLines={2} style={[styles.resultMeta, { color: theme.textTertiary }]}>
+                    {t('tour_title')}
+                  </Text>
+                </View>
+              </Pressable>
             </>
           ) : null}
         </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: insets.bottom + 12, borderTopColor: theme.cardBorder }]}>
-          {stepIndex > 0 ? (
+          {safeStepIndex > 0 ? (
             <Pressable
               onPress={goBack}
               accessibilityRole="button"

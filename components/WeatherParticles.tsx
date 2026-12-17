@@ -11,6 +11,8 @@ interface ParticleLayerProps {
   height: number;
   /** The sky's single clock (ms). See useSkyClock in AnimatedBackground. */
   clock: SharedValue<number>;
+  /** Wind speed in km/h: slants the rain and pushes the snow sideways. */
+  wind?: number;
 }
 
 interface ParticleSpec {
@@ -49,7 +51,7 @@ function makeSpecs(count: number, seed: number): ParticleSpec[] {
  * array on the UI thread, so there are no per-drop views or animations.
  * Still skylines skip this layer: the caller does not mount it when reduced motion is on.
  */
-export function ParticleLayer({ kind, intensity, width, height, clock }: ParticleLayerProps) {
+export function ParticleLayer({ kind, intensity, width, height, clock, wind = 0 }: ParticleLayerProps) {
   const speedFactor = Math.max(intensity, 0.35);
   const count = Math.round(16 + intensity * 20);
   const specs = useMemo(
@@ -58,9 +60,18 @@ export function ParticleLayer({ kind, intensity, width, height, clock }: Particl
   );
 
   if (kind === 'rain') {
-    return <RainLayer specs={specs} speedFactor={speedFactor} width={width} height={height} clock={clock} />;
+    return (
+      <RainLayer
+        specs={specs}
+        speedFactor={speedFactor}
+        width={width}
+        height={height}
+        clock={clock}
+        wind={wind}
+      />
+    );
   }
-  return <SnowLayer specs={specs} width={width} height={height} clock={clock} />;
+  return <SnowLayer specs={specs} width={width} height={height} clock={clock} wind={wind} />;
 }
 
 function RainLayer({
@@ -69,8 +80,18 @@ function RainLayer({
   width,
   height,
   clock,
-}: { specs: ParticleSpec[]; speedFactor: number; width: number; height: number; clock: SharedValue<number> }) {
-  // Each drop is a short vertical segment: its top and bottom point.
+  wind,
+}: {
+  specs: ParticleSpec[];
+  speedFactor: number;
+  width: number;
+  height: number;
+  clock: SharedValue<number>;
+  wind: number;
+}) {
+  // Wind slants the streaks: a drop that falls length px also slides this far.
+  const slant = Math.min(0.55, Math.max(0, wind) / 55) * 0.8;
+  // Each drop is a short segment, tilted by the wind.
   const segments = useDerivedValue<SkPoint[]>(() => {
     const now = clock.value;
     const out: SkPoint[] = [];
@@ -80,7 +101,7 @@ function RainLayer({
       const top = -60 + fraction * (height + 140);
       const length = 12 + spec.size * 12;
       const x = (spec.left / 100) * width;
-      out.push({ x, y: top }, { x, y: top + length });
+      out.push({ x, y: top }, { x: x + length * slant, y: top + length });
     }
     return out;
   });
@@ -92,7 +113,16 @@ function SnowLayer({
   width,
   height,
   clock,
-}: { specs: ParticleSpec[]; width: number; height: number; clock: SharedValue<number> }) {
+  wind,
+}: {
+  specs: ParticleSpec[];
+  width: number;
+  height: number;
+  clock: SharedValue<number>;
+  wind: number;
+}) {
+  // A steady sideways push, plus the flake's own sway.
+  const push = Math.min(70, Math.max(0, wind)) * 1.4;
   const flakes = useDerivedValue<SkPoint[]>(() => {
     const now = clock.value;
     const out: SkPoint[] = [];
@@ -101,7 +131,7 @@ function SnowLayer({
       const fraction = ((now / duration) + spec.phase) % 1;
       const y = -40 + fraction * (height + 100);
       const sway = Math.sin((2 * Math.PI * now) / spec.swayDuration + spec.swayPhase) * 16;
-      out.push({ x: (spec.left / 100) * width + sway, y });
+      out.push({ x: (spec.left / 100) * width + sway + fraction * push, y });
     }
     return out;
   });

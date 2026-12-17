@@ -53,6 +53,16 @@
 | --- | --- | --- |
 | Check the 16-day forecast, hourly conditions and the next chance of rain. | Play or scrub the radar timeline. See official warnings in supported regions. | Choose your own cards and order, pick Material You colours on Android 12 or newer, and use any of 16 languages. |
 
+### 📱 Native Android
+
+- **Six configurable widgets** — choose the city, accent colour, transparency, shown details and forecast length per widget. Widgets follow dark mode and use wallpaper-derived tones where available.
+- **Quick Settings tile** — today's temperature and condition in the notification shade, with a tap to open the app.
+- **Optional weather notification** — an in-place current-conditions line you can switch on in Settings.
+- **Per-app language** — MU Weather appears in Android's own app-language list for all 16 languages.
+- **Tablets, foldables and landscape** — the layout uses the window instead of stretching a phone column.
+- **Share cards** — current, daily or metric layouts in light or dark, with the city name optional and off by default.
+- **Predictive back** — back dismisses the topmost sheet or screen on every supported Android version.
+
 ### ⚡ Performance and data
 
 Settings → **Performance & data** has a low-data mode, user-controlled foreground and background refresh intervals, a battery saver, and a cache manager that clears only weather caches — never your settings, journal, favourites or alerts. Diagnostics exports are privacy-safe by default: no city or coordinates leave the device unless you switch that on explicitly.
@@ -113,6 +123,10 @@ Scan the QR code in Expo Go. Use `npx tsc --noEmit` for type checks and `npm tes
 <a name="-roadmap"></a>
 <a name="-contributing"></a>
 <a name="-license"></a>
+
+## Beta channel
+
+Contributors and testers use the [`beta` branch](https://github.com/Avithegod2010/MU-Weather/tree/beta) and pre-release builds tagged `v*-beta.*` on the [releases page](https://github.com/Avithegod2010/MU-Weather/releases). Stable installs keep following stable releases only. Target `beta` with new work before it is promoted to `master`.
 
 ## Project links
 

@@ -6,6 +6,11 @@ export interface GeoLocation {
   country?: string;
   countryCode?: string;
   admin1?: string;
+  /**
+   * Where the active location came from. Optional for stored locations written
+   * before this field existed; absent is treated as a saved city.
+   */
+  source?: 'device' | 'saved';
 }
 
 export interface CurrentConditions {

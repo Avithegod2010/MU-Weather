@@ -11,7 +11,9 @@ const expo = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expo,
   {
-    ignores: ['dist/**', 'node_modules/**', 'scripts/**', '.expo/**'],
+    // docs/ is local-only (gitignored) release notes and one-off publishing
+    // scripts; they are not app code and use Node globals on purpose.
+    ignores: ['dist/**', 'node_modules/**', 'scripts/**', '.expo/**', 'docs/**'],
   },
   {
     rules: {

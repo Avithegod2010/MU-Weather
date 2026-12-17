@@ -19,22 +19,28 @@ export type InstallResult =
   | { ok: true }
   | { ok: false; reason: 'unsupported' | 'download' | 'permission' | 'failed' };
 
+export type DownloadResult =
+  | { ok: true; uri: string }
+  | { ok: false; reason: 'unsupported' | 'download' | 'permission' };
+
 export interface InstallProgress {
   received: number;
   total: number;
 }
 
 /**
- * Downloads the update APK to the cache and opens the system installer.
+ * Downloads the update APK to the cache and stops there, so the UI can offer an
+ * explicit "Install" step. The system installer is opened only by
+ * `installDownloaded`, and it always shows Android's own confirmation.
  *
  * The APK is removed on the next launch by the OS cache policy, and is only
  * written after the download reports success, so a half-file is never handed
  * to the installer.
  */
-export async function downloadAndInstall(
+export async function downloadUpdate(
   info: UpdateInfo,
   onProgress?: (progress: InstallProgress) => void,
-): Promise<InstallResult> {
+): Promise<DownloadResult> {
   if (Platform.OS !== 'android') return { ok: false, reason: 'unsupported' };
   if (!info.asset) return { ok: false, reason: 'download' };
 
@@ -63,8 +69,17 @@ export async function downloadAndInstall(
     );
     const result = await download.downloadAsync();
     if (!result || !result.uri) return { ok: false, reason: 'download' };
+    return { ok: true, uri: result.uri };
+  } catch {
+    return { ok: false, reason: 'download' };
+  }
+}
 
-    const contentUri = await FileSystem.getContentUriAsync(result.uri);
+/** Opens the Android installer for an already-downloaded APK. */
+export async function installDownloaded(uri: string): Promise<InstallResult> {
+  if (Platform.OS !== 'android') return { ok: false, reason: 'unsupported' };
+  try {
+    const contentUri = await FileSystem.getContentUriAsync(uri);
     await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
       data: contentUri,
       type: APK_MIME,
@@ -76,6 +91,16 @@ export async function downloadAndInstall(
     // surfaces as a SecurityException from the installer.
     return { ok: false, reason: 'permission' };
   }
+}
+
+/** Convenience for callers that want the old one-shot behaviour. */
+export async function downloadAndInstall(
+  info: UpdateInfo,
+  onProgress?: (progress: InstallProgress) => void,
+): Promise<InstallResult> {
+  const downloaded = await downloadUpdate(info, onProgress);
+  if (!downloaded.ok) return downloaded;
+  return installDownloaded(downloaded.uri);
 }
 
 /** Opens the system screen that lets this app install packages. */

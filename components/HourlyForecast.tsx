@@ -29,6 +29,7 @@ import {
 } from '../utils/format';
 import { inlineEntering, inlineExiting } from '../utils/detailAnimations';
 import { F } from '../theme/typography';
+import { PILL, seriesColor } from '../theme/tokens';
 import type { HourPoint } from '../api/types';
 
 /** External (widget deep-link) request to open one specific hour's panel. */
@@ -87,14 +88,14 @@ export const HourlyForecast = React.memo(function HourlyForecast({
     let fmt: (hour: HourPoint) => string;
 
     if (view === 'rain') {
-      color = '#6FA8DC';
+      color = seriesColor('precipModerate', theme);
       pts = slice.map((hour, index) => ({
         x: index * COL_WIDTH + COL_WIDTH / 2,
         y: scaleY(Math.min(hour.precipProbability, 100), 0, 100, CURVE_PADDING, CURVE_HEIGHT - CURVE_PADDING),
       }));
       fmt = (hour) => `${Math.round(hour.precipProbability)}%`;
     } else if (view === 'wind') {
-      color = '#8FD0B8';
+      color = seriesColor('wind', theme);
       let maxSpeedValue = 10;
       for (let i = 0; i < slice.length; i++) {
         const hour = slice[i];
@@ -108,7 +109,9 @@ export const HourlyForecast = React.memo(function HourlyForecast({
       }));
       fmt = (hour) => `${Math.round(convertWind(hour.windSpeed))}`;
     } else {
-      color = theme.isLight ? 'rgba(28,36,49,0.32)' : 'rgba(255,255,255,0.42)';
+      // The temperature curve. It used to be a 32–42% ink wash, which measured
+      // 1.3:1 on a light card; the series colour follows the resolved ink.
+      color = seriesColor('temperature', theme);
       let min = Infinity;
       let max = -Infinity;
       for (let i = 0; i < slice.length; i++) {
@@ -128,7 +131,7 @@ export const HourlyForecast = React.memo(function HourlyForecast({
       lineColor: color,
       formatValue: fmt,
     };
-  }, [slice, view, theme.isLight]);
+  }, [slice, view, theme]);
 
   const selectedHour = selected !== null ? slice[selected] ?? null : null;
 
@@ -190,7 +193,7 @@ export const HourlyForecast = React.memo(function HourlyForecast({
     viewportWidth.current = event.nativeEvent.layout.width;
   };
 
-  const dotFill = theme.isLight ? '#FFFFFF' : '#F6F9FD';
+  const dotFill = theme.textPrimary;
 
   const toggleIcons: { key: HourView; icon: typeof Wind }[] = [
     { key: 'temp', icon: Thermometer },
@@ -207,7 +210,7 @@ export const HourlyForecast = React.memo(function HourlyForecast({
         <SlidingGroup
           theme={theme}
           activeIndex={toggleIcons.findIndex((entry) => entry.key === view)}
-          color={theme.isLight ? '#FFFFFF' : '#F4F6FA'}
+          color={PILL.fill}
           style={[styles.toggleWrap, { backgroundColor: theme.chipBg }]}
         >
           {toggleIcons.map((entry, index) => {
@@ -236,7 +239,7 @@ export const HourlyForecast = React.memo(function HourlyForecast({
               >
                 <ToggleIcon
                   size={14}
-                  color={active ? (theme.isLight ? '#1C2431' : '#1C2431') : theme.textTertiary}
+                  color={active ? PILL.ink : theme.textTertiary}
                   strokeWidth={2.3}
                 />
               </SlidingItem>
@@ -324,7 +327,8 @@ export const HourlyForecast = React.memo(function HourlyForecast({
                 style={[
                   styles.tapCell,
                   index === selected && {
-                    backgroundColor: theme.isLight
+                    // A tint has to sit opposite the ink to stay visible.
+                    backgroundColor: (theme.inkIsDark ?? theme.isLight)
                       ? 'rgba(28,36,49,0.05)'
                       : 'rgba(255,255,255,0.06)',
                     borderRadius: 14,
@@ -434,8 +438,8 @@ const styles = StyleSheet.create({
   },
   caption: {
     fontSize: 11.5,
-    marginTop: 10,    fontFamily: F.regular,
-
+    marginTop: 10,
+    fontFamily: F.regular,
   },
   toggleWrap: {
     flexDirection: 'row',

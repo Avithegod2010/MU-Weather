@@ -13,7 +13,7 @@
  * write the same value, so there is no second source of truth.
  */
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, PixelRatio, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   ALWAYS_VISIBLE_SECTIONS,
   CHAPTER_TITLE_KEYS,
@@ -29,7 +29,7 @@ import {
   type DetailCardId,
   type HomeSectionId,
 } from '../config/dashboard';
-import { Overlay } from './Overlay';
+import { Overlay, mutedTextInk } from './Overlay';
 import { SlidingSwitch } from './SlidingSwitch';
 import { t } from '../utils/i18n';
 import { haptics } from '../utils/haptics';
@@ -43,8 +43,13 @@ import {
   RotateCcw,
 } from '../utils/uiIcons';
 
-/** Uniform row height keeps the drag maths exact. */
-const ROW_HEIGHT = 68;
+/**
+ * Uniform row height keeps the drag maths exact, so it grows with the system
+ * font scale instead of clipping: at 200% text a fixed 68dp row cut the note in
+ * half and the row below it was no longer where the drag maths expected.
+ */
+const FONT_SCALE = Math.min(2, Math.max(1, PixelRatio.getFontScale()));
+const ROW_HEIGHT = Math.round(68 * FONT_SCALE);
 const ROW_GAP = 8;
 const DRAG_STEP = ROW_HEIGHT + ROW_GAP;
 
@@ -101,6 +106,8 @@ function DragRow({
   dragging,
 }: DragRowProps) {
   const offset = useRef(0);
+  /** Muted note ink fitted to the sheet panel, not the weather card. */
+  const mutedInk = useMemo(() => mutedTextInk(theme), [theme]);
 
   const responder = useMemo(
     () =>
@@ -165,7 +172,7 @@ function DragRow({
           {label}
         </Text>
         {note ? (
-          <Text numberOfLines={2} style={[styles.rowNote, { color: theme.textTertiary }]}>
+          <Text numberOfLines={2} style={[styles.rowNote, { color: mutedInk }]}>
             {note}
           </Text>
         ) : null}
@@ -236,6 +243,8 @@ export function DashboardEditor({
   onChange,
 }: DashboardEditorProps) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  /** Muted ink for the panel-level labels (presets, groups, hints). */
+  const mutedInk = useMemo(() => mutedTextInk(theme), [theme]);
 
   const hiddenSet = useMemo(() => new Set(state.hidden), [state.hidden]);
 
@@ -426,7 +435,7 @@ export function DashboardEditor({
         >
           <Text style={[styles.intro, { color: theme.textSecondary }]}>{t('dash_intro')}</Text>
 
-          <Text style={[styles.groupLabel, { color: theme.textTertiary }]}>
+          <Text style={[styles.groupLabel, { color: theme.textSecondary }]}>
             {t('dash_presets')}
           </Text>
           <View style={styles.presetRow}>
@@ -461,7 +470,7 @@ export function DashboardEditor({
               );
             })}
           </View>
-          <Text style={[styles.presetNote, { color: theme.textTertiary }]}>
+          <Text style={[styles.presetNote, { color: mutedInk }]}>
             {activePreset === 'custom'
               ? t('dash_preset_custom')
               : t(
@@ -478,9 +487,9 @@ export function DashboardEditor({
             </View>
           ) : null}
 
-          <Text style={[styles.hint, { color: theme.textTertiary }]}>{t('dash_reorder')}</Text>
+          <Text style={[styles.hint, { color: mutedInk }]}>{t('dash_reorder')}</Text>
 
-          <Text style={[styles.groupLabel, { color: theme.textTertiary }]}>
+          <Text style={[styles.groupLabel, { color: theme.textSecondary }]}>
             {t('dash_sections')}
           </Text>
           {state.sectionOrder.map((id, index) => {
@@ -489,7 +498,7 @@ export function DashboardEditor({
             return (
               <React.Fragment key={`s-${id}`}>
                 {chapter && chapter !== previousChapter ? (
-                  <Text style={[styles.chapterLabel, { color: theme.textTertiary }]}>
+                  <Text style={[styles.chapterLabel, { color: mutedInk }]}>
                     {t(CHAPTER_TITLE_KEYS[chapter])}
                   </Text>
                 ) : null}
@@ -498,7 +507,7 @@ export function DashboardEditor({
             );
           })}
 
-          <Text style={[styles.groupLabel, { color: theme.textTertiary }]}>
+          <Text style={[styles.groupLabel, { color: theme.textSecondary }]}>
             {t('dash_detail_cards')}
           </Text>
           {state.detailOrder.map(renderDetailRow)}
@@ -517,7 +526,7 @@ export function DashboardEditor({
               <Text numberOfLines={1} style={[styles.rowTitle, { color: theme.textPrimary }]}>
                 {t('dash_reset')}
               </Text>
-              <Text numberOfLines={2} style={[styles.rowNote, { color: theme.textTertiary }]}>
+              <Text numberOfLines={2} style={[styles.rowNote, { color: mutedInk }]}>
                 {t('dash_reset_body')}
               </Text>
             </View>
@@ -565,19 +574,19 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   groupLabel: {
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 1.3,
     textTransform: 'uppercase',
     fontFamily: F.bold,
-    marginTop: 8,
+    marginTop: 24,
     marginBottom: 8,
   },
   chapterLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontFamily: F.medium,
     marginBottom: 6,
     marginLeft: 2,
-    marginTop: 6,
+    marginTop: 10,
   },
   presetRow: {
     flexDirection: 'row',
@@ -589,7 +598,7 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
-    minHeight: 40,
+    minHeight: 44,
     justifyContent: 'center',
   },
   presetText: { fontSize: 13.5, fontFamily: F.semibold },
@@ -615,8 +624,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 8,
     marginBottom: ROW_GAP,
-  },
-  rowDragging: {
+  },  rowDragging: {
     elevation: 6,
     shadowColor: '#000000',
     shadowOpacity: 0.25,
@@ -625,8 +633,8 @@ const styles = StyleSheet.create({
   },
   rowHidden: { opacity: 0.55 },
   grip: {
-    width: 34,
-    height: 44,
+    width: 40,
+    height: ROW_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -634,8 +642,8 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 14, fontFamily: F.medium },
   rowNote: { fontSize: 11, lineHeight: 14, fontFamily: F.regular, marginTop: 2 },
   arrow: {
-    width: 34,
-    height: 40,
+    width: 40,
+    height: ROW_HEIGHT,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
