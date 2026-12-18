@@ -40,6 +40,16 @@ export interface SpeechCallbacks {
 
 /** Voice listing is stable for the session; cache it (including a failed call). */
 let voicesPromise: Promise<ReadonlyArray<Speech.Voice>> | null = null;
+let speechRequest = 0;
+let cancelActiveSpeech: (() => void) | undefined;
+
+function notifyCancellation(cancel?: () => void): void {
+  try {
+    cancel?.();
+  } catch {
+    // A caller's cleanup must not block the next request or escape Stop.
+  }
+}
 
 function availableVoices(): Promise<ReadonlyArray<Speech.Voice>> {
   if (voicesPromise === null) {
@@ -61,7 +71,18 @@ function availableVoices(): Promise<ReadonlyArray<Speech.Voice>> {
  * devices without a TTS engine - failures are swallowed.
  */
 export function speakForecast(text: string, callbacks: SpeechCallbacks = {}): void {
+  const request = ++speechRequest;
+  const isCurrent = () => request === speechRequest;
   const { onDone, onStopped, onError, onNoVoice } = callbacks;
+  const previous = cancelActiveSpeech;
+  const finish = (callback?: () => void) => {
+    if (!isCurrent() || !cancelActiveSpeech) return;
+    cancelActiveSpeech = undefined;
+    callback?.();
+  };
+  cancelActiveSpeech = onStopped ?? (() => {});
+  notifyCancellation(previous);
+  if (!isCurrent()) return;
   const target = LANGUAGE_TO_SPEECH[getLanguage()];
 
   void (async () => {
@@ -75,35 +96,42 @@ export function speakForecast(text: string, callbacks: SpeechCallbacks = {}): vo
       // Listing failed: fall back to the language hint below.
     }
 
+    if (!isCurrent()) return;
+
     if (voicesExist && !voice) {
-      onNoVoice?.();
+      finish(onNoVoice);
       return;
     }
 
     try {
       await Speech.stop().catch(() => {});
+      if (!isCurrent()) return;
       Speech.speak(text, {
         language: target,
         ...(voice ? { voice } : {}),
         rate: 1.0,
-        onDone,
-        onStopped,
-        onError,
+        onDone: () => finish(onDone),
+        onStopped: () => finish(onStopped),
+        onError: () => finish(onError),
       });
     } catch {
       // No TTS available on this device - stay silent rather than crash.
-      onError?.();
+      finish(onError);
     }
   })();
 }
 
 /** Halt any ongoing forecast speech. Safe on devices without a TTS engine. */
 export function stopForecastSpeech(): void {
+  ++speechRequest;
+  const cancel = cancelActiveSpeech;
+  cancelActiveSpeech = undefined;
   try {
     void Speech.stop().catch(() => {});
   } catch {
     // No TTS available - nothing to stop.
   }
+  notifyCancellation(cancel);
 }
 
 /** Test-only reset so a cached empty voice list cannot leak between suites. */
