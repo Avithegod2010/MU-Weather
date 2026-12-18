@@ -4,7 +4,7 @@
 
 <p><strong>See the weather now and when it’s likely to change.</strong></p>
 
-<p><strong><a href="https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-universal-release.apk">⬇️ Download APK v1.7.0</a></strong> · <a href="#screenshots">🌤️ See the forecasts</a> · <a href="https://avithegod2010.github.io/MU-Weather/">🌐 Project website ↗</a></p>
+<p><strong><a href="https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-universal-release.apk">Download the universal Android APK (v1.7.0)</a></strong> · <a href="#screenshots">🌤️ See the forecasts</a> · <a href="https://avithegod2010.github.io/MU-Weather/">🌐 Project website ↗</a></p>
 
 <p><sub>Material You weather for Android · No account, ads, tracking or API key</sub></p>
 
@@ -63,14 +63,15 @@ The radar no longer loads a third-party basemap without an API key: it draws Rai
 
 ## ⬇️ Install
 
-Download the [universal APK](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-universal-release.apk) to your Android phone and open it to install. If you know your phone’s architecture, choose a smaller APK from the [release page](https://github.com/Avithegod2010/MU-Weather/releases/tag/v1.7.0).
+**Not sure which file to pick?** Download the [universal APK](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-universal-release.apk). It includes all the supported architectures. If you know your device’s architecture (ABI), choose the matching smaller file below.
 
-| APK | For | Size (v1.7.0) |
-| --- | --- | ---: |
-| [arm64-v8a](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-arm64-v8a-release.apk) | almost every phone made since ~2017 — the recommended download | 44.7 MB |
-| [armeabi-v7a](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-armeabi-v7a-release.apk) | older 32-bit devices | 35.3 MB |
-| [x86_64](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-x86_64-release.apk) | emulators and Intel tablets | 45.7 MB |
-| [universal](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-universal-release.apk) | when you are unsure | 125.5 MB |
+| Android architecture | v1.7.0 download |
+| --- | --- |
+| 64-bit ARM (`arm64-v8a`) | [ARM64 APK](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-arm64-v8a-release.apk) |
+| 32-bit ARM (`armeabi-v7a`) | [ARMv7 APK](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-armeabi-v7a-release.apk) |
+| 64-bit Intel/AMD (`x86_64`) | [x86_64 APK](https://github.com/Avithegod2010/MU-Weather/releases/download/v1.7.0/app-x86_64-release.apk) |
+
+See [release assets and download sizes](https://github.com/Avithegod2010/MU-Weather/releases/tag/v1.7.0) to compare the files before downloading.
 
 <a name="-privacy--permissions"></a>
 
