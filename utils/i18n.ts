@@ -1,4 +1,6 @@
 import { en } from '../i18n/en';
+import { zhHans } from '../i18n/zhHans';
+import { isSimplifiedChineseLocale } from './chineseLocale';
 import { hi } from '../i18n/hi';
 import { bn } from '../i18n/bn';
 import { es } from '../i18n/es';
@@ -17,7 +19,7 @@ import { ru } from '../i18n/ru';
 
 export type { Strings } from '../i18n/en';
 
-export type LanguageKey = 'en' | 'hi' | 'bn' | 'es' | 'fr' | 'de' | 'nl' | 'el' | 'hu' | 'id' | 'it' | 'pt' | 'pl' | 'tr' | 'uk' | 'ru';
+export type LanguageKey = 'en' | 'zh-Hans' | 'hi' | 'bn' | 'es' | 'fr' | 'de' | 'nl' | 'el' | 'hu' | 'id' | 'it' | 'pt' | 'pl' | 'tr' | 'uk' | 'ru';
 
 export interface LanguageOption {
   key: LanguageKey;
@@ -27,6 +29,7 @@ export interface LanguageOption {
 
 export const LANGUAGES: LanguageOption[] = [
   { key: 'en', name: 'English', native: 'English' },
+  { key: 'zh-Hans', name: 'Simplified Chinese', native: '简体中文' },
   { key: 'hi', name: 'Hindi', native: 'हिन्दी' },
   { key: 'bn', name: 'Bengali', native: 'বাংলা' },
   { key: 'nl', name: 'Dutch', native: 'Nederlands' },
@@ -57,7 +60,7 @@ export type HealthAdviceKey = Extract<StringKey, `health_advice_${string}`>;
 
 type Dict = Partial<typeof en>;
 
-const DICTS: Record<LanguageKey, Dict> = { en, hi, bn, es, fr, de, nl, el, hu, id, it, pt, pl, tr, uk, ru };
+const DICTS: Record<LanguageKey, Dict> = { en, 'zh-Hans': zhHans, hi, bn, es, fr, de, nl, el, hu, id, it, pt, pl, tr, uk, ru };
 
 let currentLang: LanguageKey = 'en';
 let current: Dict = en;
@@ -93,13 +96,14 @@ export function resolveSystemLanguage(): LanguageKey | null {
 }
 
 /**
- * Maps a BCP-47 tag to a shipped catalog, keeping only the primary subtag:
+ * Maps a BCP-47 tag to a shipped catalog, respecting Chinese script/region before falling back to the primary subtag:
  * `ru-RU` and `ru_BY` both resolve to `ru`. Anything the app does not ship is
  * reported as null so callers keep the user's explicit choice.
  */
 export function languageFromLocale(locale: string | null): LanguageKey | null {
   if (!locale) return null;
   const primary = locale.toLowerCase().split(/[-_]/)[0];
+  if (primary === 'zh') return isSimplifiedChineseLocale(locale) ? 'zh-Hans' : null;
   return LANGUAGE_KEYS.has(primary) ? (primary as LanguageKey) : null;
 }
 

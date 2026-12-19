@@ -67,3 +67,10 @@ describe('buildSpokenForecast', () => {
     expect(text).not.toMatch(/\{[a-z]+\}/);
   });
 });
+
+it('uses a Simplified Chinese voice without falling back to Traditional Chinese', () => {
+  const traditional = { identifier: 'tw', language: 'zh-TW' };
+  const simplified = { identifier: 'sg', language: 'zh-Hans-SG' };
+  expect(pickVoiceForLanguage([traditional, simplified], 'zh-CN')).toBe('sg');
+  expect(pickVoiceForLanguage([traditional], 'zh-CN')).toBeUndefined();
+});

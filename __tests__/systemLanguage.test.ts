@@ -15,7 +15,7 @@ describe('languageFromLocale', () => {
 
   it('returns null for languages the app does not ship', () => {
     expect(languageFromLocale('ja-JP')).toBeNull();
-    expect(languageFromLocale('zh-CN')).toBeNull();
+    expect(languageFromLocale('zh-Hant')).toBeNull();
     expect(languageFromLocale('ar')).toBeNull();
   });
 
@@ -59,4 +59,17 @@ describe('setLanguage / t', () => {
     }
     setLanguage('en');
   });
+});
+
+it('selects Simplified Chinese without reinterpreting Traditional locales', () => {
+  for (const locale of ['zh', 'zh-CN', 'zh_SG', 'zh-Hans', 'zh-Hans-TW']) {
+    expect(languageFromLocale(locale)).toBe('zh-Hans');
+  }
+  for (const locale of ['zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant-CN']) {
+    expect(languageFromLocale(locale)).toBeNull();
+  }
+  setLanguage('zh-Hans');
+  expect(t('s_title')).toBe('设置');
+  setLanguage('en');
+  expect(t('s_title')).toBe('Settings');
 });
