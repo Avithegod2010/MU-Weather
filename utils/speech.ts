@@ -20,6 +20,7 @@ export const LANGUAGE_TO_SPEECH: Record<LanguageKey, string> = {
   id: 'id-ID',
   it: 'it-IT',
   pt: 'pt-PT',
+  'pt-BR': 'pt-BR',
   pl: 'pl-PL',
   tr: 'tr-TR',
   uk: 'uk-UA',
