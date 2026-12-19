@@ -9,6 +9,7 @@ export type { SpokenForecastParts } from './spokenForecast';
 /** BCP-47 voice for every app language. */
 export const LANGUAGE_TO_SPEECH: Record<LanguageKey, string> = {
   en: 'en-US',
+  'zh-Hans': 'zh-CN',
   hi: 'hi-IN',
   bn: 'bn-IN',
   es: 'es-ES',

@@ -1,5 +1,5 @@
 /**
- * Local config plugin: declare the app's 16 in-app languages to Android so the
+ * Local config plugin: declare the app's 17 in-app languages to Android so the
  * system can pick the right resources (and offer per-app locale selection on
  * Android 13+) without adding the expo-localization config plugin/dependency.
  *
@@ -21,9 +21,9 @@ const {
 const fs = require('fs');
 const path = require('path');
 
-/** Exact LanguageKey union in utils/i18n.ts (16 languages). */
+/** Exact LanguageKey union in utils/i18n.ts (17 languages). */
 const LOCALES = [
-  'en', 'hi', 'bn', 'nl', 'fr', 'de', 'el', 'hu',
+  'en', 'zh-Hans', 'hi', 'bn', 'nl', 'fr', 'de', 'el', 'hu',
   'id', 'it', 'es', 'pt', 'pl', 'tr', 'uk', 'ru',
 ];
 

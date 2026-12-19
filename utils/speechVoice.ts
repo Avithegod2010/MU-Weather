@@ -5,6 +5,8 @@
  * the expo-speech native module.
  */
 
+import { isSimplifiedChineseLocale } from './chineseLocale';
+
 /** Normalise BCP-47-ish tags: lowercase, `_` treated as `-`. */
 export function normalizeSpeechTag(tag: string): string {
   return tag.toLowerCase().replace(/_/g, '-');
@@ -30,6 +32,7 @@ export function pickVoiceForLanguage(
 
   const sameLanguage = voices.find((voice) => {
     const tag = normalizeSpeechTag(voice.language);
+    if (isSimplifiedChineseLocale(wanted)) return isSimplifiedChineseLocale(tag);
     return tag === prefix || tag.startsWith(`${prefix}-`);
   });
   return sameLanguage?.identifier;
