@@ -1,11 +1,18 @@
 import { LANGUAGES, getLanguage, languageFromLocale, resolveSystemLanguage, setLanguage, t } from '../utils/i18n';
 
 describe('languageFromLocale', () => {
-  it('keeps only the primary subtag', () => {
+  it('falls back to the primary subtag when no regional catalog exists', () => {
     expect(languageFromLocale('ru-RU')).toBe('ru');
     expect(languageFromLocale('uk_UA')).toBe('uk');
-    expect(languageFromLocale('pt-BR')).toBe('pt');
+    expect(languageFromLocale('pt-PT')).toBe('pt');
     expect(languageFromLocale('tr')).toBe('tr');
+  });
+
+  it('selects Brazilian Portuguese without changing the existing Portuguese fallback', () => {
+    expect(languageFromLocale('pt-BR')).toBe('pt-BR');
+    expect(languageFromLocale('pt_BR')).toBe('pt-BR');
+    expect(languageFromLocale('pt-Latn-BR')).toBe('pt-BR');
+    expect(languageFromLocale('pt')).toBe('pt');
   });
 
   it('is case-insensitive', () => {

@@ -9,6 +9,7 @@ import { el } from '../i18n/el';
 import { hu } from '../i18n/hu';
 import { id } from '../i18n/id';
 import { it } from '../i18n/it';
+import { ptBR } from '../i18n/ptBR';
 import { pt } from '../i18n/pt';
 import { pl } from '../i18n/pl';
 import { tr } from '../i18n/tr';
@@ -17,7 +18,7 @@ import { ru } from '../i18n/ru';
 
 export type { Strings } from '../i18n/en';
 
-export type LanguageKey = 'en' | 'hi' | 'bn' | 'es' | 'fr' | 'de' | 'nl' | 'el' | 'hu' | 'id' | 'it' | 'pt' | 'pl' | 'tr' | 'uk' | 'ru';
+export type LanguageKey = 'en' | 'hi' | 'bn' | 'es' | 'fr' | 'de' | 'nl' | 'el' | 'hu' | 'id' | 'it' | 'pt' | 'pt-BR' | 'pl' | 'tr' | 'uk' | 'ru';
 
 export interface LanguageOption {
   key: LanguageKey;
@@ -37,7 +38,8 @@ export const LANGUAGES: LanguageOption[] = [
   { key: 'id', name: 'Indonesian', native: 'Bahasa Indonesia' },
   { key: 'it', name: 'Italian', native: 'Italiano' },
   { key: 'es', name: 'Spanish', native: 'Español' },
-  { key: 'pt', name: 'Portuguese', native: 'Português' },
+  { key: 'pt', name: 'Portuguese (Portugal)', native: 'Português (Portugal)' },
+  { key: 'pt-BR', name: 'Portuguese (Brazil)', native: 'Português (Brasil)' },
   { key: 'pl', name: 'Polish', native: 'Polski' },
   { key: 'tr', name: 'Turkish', native: 'Türkçe' },
   { key: 'uk', name: 'Ukrainian', native: 'Українська' },
@@ -57,7 +59,7 @@ export type HealthAdviceKey = Extract<StringKey, `health_advice_${string}`>;
 
 type Dict = Partial<typeof en>;
 
-const DICTS: Record<LanguageKey, Dict> = { en, hi, bn, es, fr, de, nl, el, hu, id, it, pt, pl, tr, uk, ru };
+const DICTS: Record<LanguageKey, Dict> = { en, hi, bn, es, fr, de, nl, el, hu, id, it, pt, 'pt-BR': ptBR, pl, tr, uk, ru };
 
 let currentLang: LanguageKey = 'en';
 let current: Dict = en;
@@ -93,13 +95,17 @@ export function resolveSystemLanguage(): LanguageKey | null {
 }
 
 /**
- * Maps a BCP-47 tag to a shipped catalog, keeping only the primary subtag:
+ * Maps a BCP-47 tag to a shipped catalog, using a supported region variant before falling back to the primary subtag:
  * `ru-RU` and `ru_BY` both resolve to `ru`. Anything the app does not ship is
  * reported as null so callers keep the user's explicit choice.
  */
 export function languageFromLocale(locale: string | null): LanguageKey | null {
   if (!locale) return null;
-  const primary = locale.toLowerCase().split(/[-_]/)[0];
+  const parts = locale.toLowerCase().split(/[-_]/);
+  const [primary, next, third] = parts;
+  if (primary === 'pt' && (next === 'br' || (/^[a-z]{4}$/.test(next ?? '') && third === 'br'))) {
+    return 'pt-BR';
+  }
   return LANGUAGE_KEYS.has(primary) ? (primary as LanguageKey) : null;
 }
 
